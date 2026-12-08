@@ -56,7 +56,6 @@ export const InvoicesPage: React.FC = () => {
   const [invoiceDate, setInvoiceDate] = useState(todayISO());
   const [dueDate, setDueDate] = useState(addDaysISO(15));
   const [customerId, setCustomerId] = useState<number | ''>('');
-  const [discountAmount, setDiscountAmount] = useState(0);
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState<EditableLineItem[]>([]);
   const [formErr, setFormErr] = useState('');
@@ -109,7 +108,6 @@ export const InvoicesPage: React.FC = () => {
     setInvoiceDate(todayISO());
     setDueDate(addDaysISO(15));
     setCustomerId(customers[0]?.customerId ?? '');
-    setDiscountAmount(0);
     setNotes('');
     setItems([
       {
@@ -143,7 +141,6 @@ export const InvoicesPage: React.FC = () => {
       setInvoiceDate(data.invoiceDate);
       setDueDate(data.dueDate || '');
       setCustomerId(data.customerId);
-      setDiscountAmount(data.discountAmount);
       setNotes(data.notes || '');
       setItems(
         data.items.map((i) => ({
@@ -180,7 +177,7 @@ export const InvoicesPage: React.FC = () => {
         dueDate: dueDate || null,
         quotationId: null,
         customerId: Number(customerId),
-        discountAmount,
+        discountAmount: 0,
         notes: notes || null,
         items: items.map((i, idx) => ({
           sNo: idx + 1,
@@ -400,7 +397,7 @@ export const InvoicesPage: React.FC = () => {
                     <Ban className="w-3.5 h-3.5" /> Cancel
                   </button>
                 )}
-                {canDelete && inv.paidAmount === 0 && (
+                {canDelete && (
                   <button
                     onClick={() => handleDelete(inv)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 ml-auto"
@@ -509,7 +506,7 @@ export const InvoicesPage: React.FC = () => {
                         <Ban className="w-4 h-4" />
                       </button>
                     )}
-                    {canDelete && inv.paidAmount === 0 && (
+                    {canDelete && (
                       <button
                         onClick={() => handleDelete(inv)}
                         className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md"
@@ -592,8 +589,7 @@ export const InvoicesPage: React.FC = () => {
                 onChange={setItems}
                 masterItems={masterItems}
                 showHsn={true}
-                discountAmount={discountAmount}
-                onDiscountChange={setDiscountAmount}
+                showDiscount={false}
                 isInterState={isInterState}
               />
 

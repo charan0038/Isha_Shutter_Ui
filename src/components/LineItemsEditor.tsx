@@ -22,8 +22,9 @@ interface Props {
   onChange: (items: EditableLineItem[]) => void;
   masterItems: Item[];
   showHsn?: boolean;
-  discountAmount: number;
-  onDiscountChange: (val: number) => void;
+  showDiscount?: boolean;
+  discountAmount?: number;
+  onDiscountChange?: (val: number) => void;
   isInterState: boolean;
 }
 
@@ -32,7 +33,8 @@ export const LineItemsEditor: React.FC<Props> = ({
   onChange,
   masterItems,
   showHsn = false,
-  discountAmount,
+  showDiscount = true,
+  discountAmount = 0,
   onDiscountChange,
   isInterState,
 }) => {
@@ -403,17 +405,19 @@ export const LineItemsEditor: React.FC<Props> = ({
             <span>Sub Total</span>
             <span className="font-medium text-slate-900">{formatINR(subTotal)}</span>
           </div>
-          <div className="flex justify-between items-center text-slate-600">
-            <span>Discount (₹)</span>
-            <NumericInput
-              step="0.01"
-              min="0"
-              emptyOnZero
-              value={discountAmount}
-              onChange={onDiscountChange}
-              className="w-28 text-right rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium"
-            />
-          </div>
+          {showDiscount && (
+            <div className="flex justify-between items-center text-slate-600">
+              <span>Discount (₹)</span>
+              <NumericInput
+                step="0.01"
+                min="0"
+                emptyOnZero
+                value={discountAmount}
+                onChange={(val) => onDiscountChange?.(val)}
+                className="w-28 text-right rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium"
+              />
+            </div>
+          )}
           {(igst > 0 || cgst > 0 || sgst > 0) &&
             (isInterState ? (
               <div className="flex justify-between text-slate-600">

@@ -44,11 +44,17 @@ async function prepareImagesForPdf(root: HTMLElement): Promise<Map<string, strin
 
 /** Captures an A4 sheet DOM node and downloads it as a clean A4 PDF. */
 export async function downloadElementAsPdf(element: HTMLElement, fileName: string): Promise<void> {
+  if (typeof document !== 'undefined' && 'fonts' in document) {
+    await document.fonts.ready.catch(() => {});
+  }
+
   const [{ default: html2canvas }, { default: jsPDF }, imageMap] = await Promise.all([
     import('html2canvas'),
     import('jspdf'),
     prepareImagesForPdf(element),
   ]);
+
+  const targetHeight = Math.max(1123, element.scrollHeight);
 
   const canvas = await html2canvas(element, {
     scale: 2,
@@ -56,11 +62,21 @@ export async function downloadElementAsPdf(element: HTMLElement, fileName: strin
     backgroundColor: '#ffffff',
     width: A4_WIDTH_PX,
     windowWidth: A4_WIDTH_PX,
+    windowHeight: targetHeight,
+    scrollX: 0,
+    scrollY: 0,
     onclone: (clonedDoc, clonedEl) => {
       clonedEl.style.transform = 'none';
       clonedEl.style.boxShadow = 'none';
       clonedEl.style.border = 'none';
       clonedEl.style.width = `${A4_WIDTH_PX}px`;
+      clonedEl.style.opacity = '1';
+
+      // Align inline SVG contact icons with canvas-rendered text baseline across mobile/desktop fonts.
+      clonedEl.querySelectorAll<HTMLElement>('[data-pdf-contact-icon="true"]').forEach((iconEl) => {
+        iconEl.style.position = 'relative';
+        iconEl.style.top = '2px';
+      });
 
       clonedEl.querySelectorAll('img').forEach((img) => {
         const src = img.getAttribute('src');

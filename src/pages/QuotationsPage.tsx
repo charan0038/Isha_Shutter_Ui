@@ -32,7 +32,7 @@ import { ResponsiveSelect } from '../components/ResponsiveSelect';
 const STATUS_FILTERS = ['ALL', 'DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'INVOICED'];
 
 export const QuotationsPage: React.FC = () => {
-  const { hasPrivilege } = useAuth();
+  const { hasPrivilege, isAdmin } = useAuth();
   const canAdd = hasPrivilege('QUOTATIONS', 'add');
   const canEdit = hasPrivilege('QUOTATIONS', 'edit');
   const canDelete = hasPrivilege('QUOTATIONS', 'delete');
@@ -420,7 +420,7 @@ export const QuotationsPage: React.FC = () => {
                     <ArrowRightLeft className="w-3.5 h-3.5" /> Invoice
                   </button>
                 )}
-                {canDelete && q.status !== 'INVOICED' && (
+                {canDelete && (isAdmin || q.status !== 'INVOICED') && (
                   <button
                     onClick={() => handleDelete(q)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 ml-auto"
@@ -532,7 +532,7 @@ export const QuotationsPage: React.FC = () => {
                         <ArrowRightLeft className="w-3.5 h-3.5" /> Invoice
                       </button>
                     )}
-                    {canDelete && q.status !== 'INVOICED' && (
+                    {canDelete && (isAdmin || q.status !== 'INVOICED') && (
                       <button
                         onClick={() => handleDelete(q)}
                         className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md"

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
+  Building2,
   FileSpreadsheet,
   IndianRupee,
   Package,
@@ -11,7 +11,6 @@ import {
   Receipt,
   TrendingUp,
   Users,
-  Wallet,
 } from 'lucide-react';
 import api, { getApiError } from '../api/client';
 import { readCache, swrFetch } from '../api/cache';
@@ -43,7 +42,7 @@ function useCountUp(target: number, durationMs = 750): number {
 }
 
 export const DashboardPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, hasPrivilege } = useAuth();
   const initialCached = readCache<DashboardSummary>('dashboard');
   const [data, setData] = useState<DashboardSummary | null>(initialCached);
   const [loading, setLoading] = useState(!initialCached);
@@ -53,7 +52,6 @@ export const DashboardPage: React.FC = () => {
       ? initialCached.monthlyRevenue.length - 1
       : null
   );
-  const [ringReady, setRingReady] = useState(Boolean(initialCached));
 
   useEffect(() => {
     let active = true;
@@ -67,7 +65,6 @@ export const DashboardPage: React.FC = () => {
         if (resData.monthlyRevenue.length > 0) {
           setActiveMonthIdx((prev) => prev ?? resData.monthlyRevenue.length - 1);
         }
-        setTimeout(() => active && setRingReady(true), 60);
       }
     ).catch((err) => {
       if (!active) return;
@@ -81,9 +78,9 @@ export const DashboardPage: React.FC = () => {
     };
   }, []);
 
+  const sixMonthInvoicedValue = (data?.monthlyRevenue ?? []).reduce((s, m) => s + m.invoiced, 0);
   const animInvoiced = useCountUp(data?.totalInvoicedThisMonth ?? 0);
-  const animCollected = useCountUp(data?.totalCollectedThisMonth ?? 0);
-  const animPending = useCountUp(data?.totalOutstandingBalance ?? 0);
+  const animSixMonthInvoiced = useCountUp(sixMonthInvoicedValue);
   const animOpenQuots = useCountUp(data?.openQuotationsCount ?? 0, 550);
   const animCustomers = useCountUp(data?.totalCustomersCount ?? 0, 550);
 
@@ -113,41 +110,27 @@ export const DashboardPage: React.FC = () => {
     );
   }
 
+  const hasQuotedSeries = data.monthlyRevenue.some((m) => (m.quoted ?? 0) > 0);
   const maxMonthly = Math.max(
     1,
-    ...data.monthlyRevenue.map((m) => Math.max(m.invoiced, m.collected))
+    ...data.monthlyRevenue.map((m) => Math.max(m.invoiced, m.quoted ?? 0))
   );
-
-  const monthCollectionRate =
-    data.totalInvoicedThisMonth > 0
-      ? Math.min(100, Math.round((data.totalCollectedThisMonth / data.totalInvoicedThisMonth) * 100))
-      : data.totalCollectedThisMonth > 0
-      ? 100
-      : 0;
-
-  const sixMonthInvoiced = data.monthlyRevenue.reduce((s, m) => s + m.invoiced, 0);
-  const sixMonthCollected = data.monthlyRevenue.reduce((s, m) => s + m.collected, 0);
-  const sixMonthRate =
-    sixMonthInvoiced > 0
-      ? Math.min(100, Math.round((sixMonthCollected / sixMonthInvoiced) * 100))
-      : 100;
+  const sixMonthQuotedValue = data.monthlyRevenue.reduce((s, m) => s + (m.quoted ?? 0), 0);
 
   const selectedMonth =
-    activeMonthIdx !== null ? data.monthlyRevenue[activeMonthIdx] : data.monthlyRevenue[data.monthlyRevenue.length - 1];
+    activeMonthIdx !== null
+      ? data.monthlyRevenue[activeMonthIdx]
+      : data.monthlyRevenue[data.monthlyRevenue.length - 1];
 
-  // SVG Donut ring metrics
-  const radius = 52;
-  const circumference = 2 * Math.PI * radius;
-  const strokeOffset = ringReady
-    ? circumference - (sixMonthRate / 100) * circumference
-    : circumference;
+  const canAddQuotation = hasPrivilege('QUOTATIONS', 'add');
+  const canAddInvoice = hasPrivilege('INVOICES', 'add');
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
 
   return (
     <div className="space-y-6">
-      {/* Animated Hero Banner */}
+      {/* Hero Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 p-5 sm:p-6 text-white shadow-lg animate-fade-in-up">
         <div
           aria-hidden="true"
@@ -162,30 +145,40 @@ export const DashboardPage: React.FC = () => {
               {greeting}, {user?.fullName || 'Team'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-              Isha Shutters • {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+              Isha Shutters •{' '}
+              {new Date().toLocaleDateString('en-IN', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:flex flex-wrap gap-2">
-            <Link
-              to="/quotations"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition-all active:scale-[0.98]"
-            >
-              <Plus className="w-4 h-4 text-amber-400" /> Quotation
-            </Link>
-            <Link
-              to="/invoices"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-md transition-all active:scale-[0.98]"
-            >
-              <Plus className="w-4 h-4" /> New Invoice
-            </Link>
+            {canAddQuotation && (
+              <Link
+                to="/quotations"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-semibold transition-all active:scale-[0.98]"
+              >
+                <Plus className="w-4 h-4 text-amber-400" /> Quotation
+              </Link>
+            )}
+            {canAddInvoice && (
+              <Link
+                to="/invoices"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-md transition-all active:scale-[0.98]"
+              >
+                <Plus className="w-4 h-4" /> New Invoice
+              </Link>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Animated KPI Cards */}
+      {/* KPI Cards aligned with active screens: Invoices, Quotations, Customers, 6M Billing */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1 */}
+        {/* Card 1: Invoices */}
         <div
           style={{ animationDelay: '60ms' }}
           className="group bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 animate-fade-in-up"
@@ -204,99 +197,94 @@ export const DashboardPage: React.FC = () => {
           <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
             <span>{data.activeInvoicesCount} active invoices</span>
             <Link to="/invoices" className="text-blue-600 font-semibold hover:underline">
-              Details →
+              Invoices →
             </Link>
           </div>
         </div>
 
-        {/* Card 2 */}
+        {/* Card 2: Open Quotations */}
         <div
           style={{ animationDelay: '130ms' }}
           className="group bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 animate-fade-in-up"
         >
           <div className="flex items-center justify-between">
             <span className="text-slate-500 text-xs font-semibold uppercase tracking-wide">
-              Month Collected
+              Open Quotations
             </span>
-            <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Wallet className="w-4 h-4" />
+            <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <FileSpreadsheet className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-2.5 text-2xl font-extrabold text-emerald-700 tabular-nums">
-            {formatINR(animCollected)}
+          <div className="mt-2.5 text-2xl font-extrabold text-slate-900 tabular-nums">
+            {Math.round(animOpenQuots)}{' '}
+            <span className="text-sm font-medium text-slate-500">open</span>
           </div>
-          <div className="mt-2 space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold text-slate-500">
-              <span>Collection Rate</span>
-              <span className="text-emerald-700">{monthCollectionRate}%</span>
-            </div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                style={{ width: ringReady ? `${monthCollectionRate}%` : '0%' }}
-                className="h-full bg-emerald-500 rounded-full transition-all duration-1000 ease-out"
-              />
-            </div>
+          <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+            <span>
+              {data.totalQuotedThisMonth && data.totalQuotedThisMonth > 0
+                ? `${formatINR(data.totalQuotedThisMonth)} quoted this month`
+                : 'Draft, Sent & Approved'}
+            </span>
+            <Link to="/quotations" className="text-amber-700 font-semibold hover:underline">
+              Quotations →
+            </Link>
           </div>
         </div>
 
-        {/* Card 3 */}
+        {/* Card 3: Customers */}
         <div
           style={{ animationDelay: '200ms' }}
           className="group bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 animate-fade-in-up"
         >
           <div className="flex items-center justify-between">
             <span className="text-slate-500 text-xs font-semibold uppercase tracking-wide">
-              Pending Balance
+              Active Customers
             </span>
-            <span className="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Receipt className="w-4 h-4" />
+            <span className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Users className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-2.5 text-2xl font-extrabold text-rose-700 tabular-nums">
-            {formatINR(animPending)}
+          <div className="mt-2.5 text-2xl font-extrabold text-slate-900 tabular-nums">
+            {Math.round(animCustomers)}
           </div>
-          <div className="mt-2 flex items-center justify-between text-xs">
-            {data.totalOutstandingBalance <= 0 ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" /> All dues cleared
-              </span>
-            ) : (
-              <span className="text-slate-500">Across unpaid & partial bills</span>
-            )}
+          <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+            <span>Registered billing accounts</span>
+            <Link to="/customers" className="text-indigo-600 font-semibold hover:underline">
+              Clients →
+            </Link>
           </div>
         </div>
 
-        {/* Card 4 */}
+        {/* Card 4: 6-Month Invoiced / Catalog */}
         <div
           style={{ animationDelay: '270ms' }}
           className="group bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 animate-fade-in-up"
         >
           <div className="flex items-center justify-between">
             <span className="text-slate-500 text-xs font-semibold uppercase tracking-wide">
-              Pipeline & Clients
+              6-Month Invoiced
             </span>
-            <span className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <FileSpreadsheet className="w-4 h-4" />
+            <span className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Receipt className="w-4 h-4" />
             </span>
           </div>
-          <div className="mt-2.5 text-2xl font-extrabold text-slate-900 tabular-nums">
-            {Math.round(animOpenQuots)}{' '}
-            <span className="text-sm font-medium text-slate-500">
-              open / {Math.round(animCustomers)} clients
-            </span>
+          <div className="mt-2.5 text-2xl font-extrabold text-emerald-700 tabular-nums">
+            {formatINR(animSixMonthInvoiced)}
           </div>
           <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" /> Active accounts
+            <span>
+              {typeof data.totalItemsCount === 'number' && data.totalItemsCount > 0
+                ? `${data.totalItemsCount} catalog items`
+                : 'Last 6 months billing'}
             </span>
-            <Link to="/customers" className="text-indigo-600 font-semibold hover:underline">
-              Clients →
+            <Link to="/items" className="text-emerald-700 font-semibold hover:underline">
+              Items →
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Interactive 6-Month Chart + Collection Health Ring */}
+      {/* 6-Month Billing Chart + Quick Screen Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div
           style={{ animationDelay: '220ms' }}
@@ -305,7 +293,9 @@ export const DashboardPage: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
             <div>
               <h2 className="font-bold text-sm sm:text-base text-slate-900">
-                Last 6 Months — Invoiced vs Collected
+                {hasQuotedSeries
+                  ? 'Last 6 Months — Invoiced vs Quoted'
+                  : 'Last 6 Months — Monthly Invoiced'}
               </h2>
               <p className="text-xs text-slate-500">Hover or tap any month to inspect exact figures</p>
             </div>
@@ -313,13 +303,14 @@ export const DashboardPage: React.FC = () => {
               <span className="flex items-center gap-1.5 font-medium">
                 <span className="w-3 h-3 rounded-sm bg-blue-600 inline-block" /> Invoiced
               </span>
-              <span className="flex items-center gap-1.5 font-medium">
-                <span className="w-3 h-3 rounded-sm bg-emerald-500 inline-block" /> Collected
-              </span>
+              {hasQuotedSeries && (
+                <span className="flex items-center gap-1.5 font-medium">
+                  <span className="w-3 h-3 rounded-sm bg-amber-500 inline-block" /> Quoted
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Selected Month Live Pill */}
           {selectedMonth && (
             <div className="mb-4 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-bold text-slate-800">{selectedMonth.month}</span>
@@ -327,19 +318,21 @@ export const DashboardPage: React.FC = () => {
                 <span className="text-slate-600">
                   Invoiced: <strong className="text-blue-700">{formatINR(selectedMonth.invoiced)}</strong>
                 </span>
-                <span className="text-slate-600">
-                  Collected: <strong className="text-emerald-700">{formatINR(selectedMonth.collected)}</strong>
-                </span>
+                {hasQuotedSeries && (
+                  <span className="text-slate-600">
+                    Quoted: <strong className="text-amber-700">{formatINR(selectedMonth.quoted ?? 0)}</strong>
+                  </span>
+                )}
               </div>
             </div>
           )}
 
-          {/* Bars */}
           <div className="relative grid grid-cols-6 gap-1.5 sm:gap-4 items-end h-44 sm:h-48 pt-4 border-b border-slate-200">
             {data.monthlyRevenue.map((m, idx) => {
               const isSelected = activeMonthIdx === idx;
               const invPct = m.invoiced > 0 ? Math.max(8, (m.invoiced / maxMonthly) * 100) : 3;
-              const colPct = m.collected > 0 ? Math.max(8, (m.collected / maxMonthly) * 100) : 3;
+              const quotVal = m.quoted ?? 0;
+              const quotPct = quotVal > 0 ? Math.max(8, (quotVal / maxMonthly) * 100) : 3;
               return (
                 <button
                   key={m.month}
@@ -356,15 +349,19 @@ export const DashboardPage: React.FC = () => {
                         height: `${invPct}%`,
                         animationDelay: `${idx * 80}ms`,
                       }}
-                      className="w-3 sm:w-6 bg-gradient-to-t from-blue-700 to-blue-500 rounded-t-md animate-bar-grow shadow-sm"
+                      className={`${
+                        hasQuotedSeries ? 'w-3 sm:w-6' : 'w-6 sm:w-9'
+                      } bg-gradient-to-t from-blue-700 to-blue-500 rounded-t-md animate-bar-grow shadow-sm`}
                     />
-                    <div
-                      style={{
-                        height: `${colPct}%`,
-                        animationDelay: `${idx * 80 + 60}ms`,
-                      }}
-                      className="w-3 sm:w-6 bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-md animate-bar-grow shadow-sm"
-                    />
+                    {hasQuotedSeries && (
+                      <div
+                        style={{
+                          height: `${quotPct}%`,
+                          animationDelay: `${idx * 80 + 60}ms`,
+                        }}
+                        className="w-3 sm:w-6 bg-gradient-to-t from-amber-600 to-amber-400 rounded-t-md animate-bar-grow shadow-sm"
+                      />
+                    )}
                   </div>
                   <span
                     className={`text-[10px] sm:text-xs font-semibold truncate w-full text-center ${
@@ -379,70 +376,81 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 6-Month Collection Ring & Quick Shortcuts */}
+        {/* Workspace Summary & Quick Navigation */}
         <div
           style={{ animationDelay: '300ms' }}
-          className="lg:col-span-4 bg-white p-5 sm:p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between gap-5 animate-fade-in-up"
+          className="lg:col-span-4 bg-white p-5 sm:p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between gap-4 animate-fade-in-up"
         >
           <div>
-            <h2 className="font-bold text-sm sm:text-base text-slate-900">6-Month Collection Health</h2>
-            <p className="text-xs text-slate-500">Collected vs total billed ratio</p>
+            <h2 className="font-bold text-sm sm:text-base text-slate-900">Workspace Summary</h2>
+            <p className="text-xs text-slate-500">6-month billing totals & quick access</p>
           </div>
 
-          <div className="flex items-center justify-center">
-            <div className="relative w-36 h-36 flex items-center justify-center">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 128 128">
-                <circle
-                  cx="64"
-                  cy="64"
-                  r={radius}
-                  fill="none"
-                  stroke="#e2e8f0"
-                  strokeWidth="12"
-                />
-                <circle
-                  cx="64"
-                  cy="64"
-                  r={radius}
-                  fill="none"
-                  stroke="url(#collectionGrad)"
-                  strokeWidth="12"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={strokeOffset}
-                  className="transition-all duration-1000 ease-out"
-                />
-                <defs>
-                  <linearGradient id="collectionGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#2563eb" />
-                    <stop offset="100%" stopColor="#10b981" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-2xl font-extrabold text-slate-900">{sixMonthRate}%</span>
-                <span className="text-[11px] font-medium text-slate-500">Collected</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2 text-xs bg-slate-50 rounded-xl p-3.5 border border-slate-100">
+          <div className="space-y-2.5 text-xs bg-slate-50 rounded-xl p-4 border border-slate-100">
             <div className="flex justify-between">
               <span className="text-slate-600">6M Invoiced</span>
-              <span className="font-bold text-slate-900">{formatINR(sixMonthInvoiced)}</span>
+              <span className="font-bold text-blue-700">{formatINR(sixMonthInvoicedValue)}</span>
+            </div>
+            {hasQuotedSeries && (
+              <div className="flex justify-between">
+                <span className="text-slate-600">6M Quoted</span>
+                <span className="font-bold text-amber-700">{formatINR(sixMonthQuotedValue)}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-slate-600">Active Invoices</span>
+              <span className="font-bold text-slate-900">{data.activeInvoicesCount}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-600">6M Collected</span>
-              <span className="font-bold text-emerald-700">{formatINR(sixMonthCollected)}</span>
+              <span className="text-slate-600">Open Quotations</span>
+              <span className="font-bold text-slate-900">{data.openQuotationsCount}</span>
             </div>
-            <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
-              <Link to="/items" className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline">
-                <Package className="w-3.5 h-3.5" /> Rate Master
-              </Link>
-              <Link to="/customers" className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:underline">
-                <Users className="w-3.5 h-3.5" /> Customers
-              </Link>
+            <div className="flex justify-between">
+              <span className="text-slate-600">Active Customers</span>
+              <span className="font-bold text-slate-900">{data.totalCustomersCount}</span>
             </div>
+            {typeof data.totalItemsCount === 'number' && data.totalItemsCount > 0 && (
+              <div className="flex justify-between">
+                <span className="text-slate-600">Active Items</span>
+                <span className="font-bold text-slate-900">{data.totalItemsCount}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <Link
+              to="/quotations"
+              className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 transition-colors"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-amber-600 shrink-0" /> Quotations
+            </Link>
+            <Link
+              to="/invoices"
+              className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 transition-colors"
+            >
+              <Receipt className="w-4 h-4 text-blue-600 shrink-0" /> Invoices
+            </Link>
+            <Link
+              to="/customers"
+              className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 transition-colors"
+            >
+              <Users className="w-4 h-4 text-indigo-600 shrink-0" /> Customers
+            </Link>
+            <Link
+              to="/items"
+              className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 transition-colors"
+            >
+              <Package className="w-4 h-4 text-emerald-600 shrink-0" /> Items
+            </Link>
+            <Link
+              to="/company"
+              className="col-span-2 flex items-center justify-between px-3 py-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-slate-600 shrink-0" /> Company & Bank Profile
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+            </Link>
           </div>
         </div>
       </div>
@@ -455,7 +463,10 @@ export const DashboardPage: React.FC = () => {
         >
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <h2 className="font-bold text-slate-900">Recent Invoices</h2>
-            <Link to="/invoices" className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
+            <Link
+              to="/invoices"
+              className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
+            >
               View All <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -463,37 +474,30 @@ export const DashboardPage: React.FC = () => {
             {data.recentInvoices.length === 0 ? (
               <div className="p-6 text-center text-sm text-slate-500">No invoices yet.</div>
             ) : (
-              data.recentInvoices.map((inv) => {
-                const paidPct =
-                  inv.totalAmount > 0
-                    ? Math.min(100, Math.round((inv.paidAmount / inv.totalAmount) * 100))
-                    : 0;
-                return (
-                  <div
-                    key={inv.invoiceId}
-                    className="px-5 py-3.5 hover:bg-slate-50/90 transition-colors space-y-2 text-sm"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900">{inv.invoiceNo}</div>
-                        <div className="text-xs text-slate-500 truncate">
-                          {inv.customerName} • {formatDate(inv.invoiceDate)}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="font-bold text-slate-900">{formatINR(inv.totalAmount)}</div>
-                        <StatusBadge value={inv.paymentStatus} />
-                      </div>
+              data.recentInvoices.map((inv) => (
+                <div
+                  key={inv.invoiceId}
+                  className="px-5 py-3.5 hover:bg-slate-50/90 transition-colors flex items-center justify-between gap-2 text-sm"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900">
+                      {inv.invoiceNo}{' '}
+                      {inv.quotNo && (
+                        <span className="text-[11px] font-medium text-indigo-600 ml-1">
+                          From {inv.quotNo}
+                        </span>
+                      )}
                     </div>
-                    <div className="w-full h-1 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        style={{ width: ringReady ? `${paidPct}%` : '0%' }}
-                        className="h-full bg-emerald-500 rounded-full transition-all duration-700"
-                      />
+                    <div className="text-xs text-slate-500 truncate">
+                      {inv.customerName} • {formatDate(inv.invoiceDate)} • {inv.itemCount} items
                     </div>
                   </div>
-                );
-              })
+                  <div className="text-right shrink-0">
+                    <div className="font-bold text-slate-900">{formatINR(inv.totalAmount)}</div>
+                    <StatusBadge value={inv.status} />
+                  </div>
+                </div>
+              ))
             )}
           </div>
         </div>
@@ -504,7 +508,10 @@ export const DashboardPage: React.FC = () => {
         >
           <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <h2 className="font-bold text-slate-900">Recent Quotations</h2>
-            <Link to="/quotations" className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1">
+            <Link
+              to="/quotations"
+              className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
+            >
               View All <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>

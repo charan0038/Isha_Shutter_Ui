@@ -290,5 +290,7 @@ export interface DashboardSummary {
   totalCustomersCount: number;
   recentInvoices: InvoiceList[];
   recentQuotations: QuotationList[];
-  monthlyRevenue: { month: string; invoiced: number; collected: number }[];
+  monthlyRevenue: { month: string; invoiced: number; collected: number; quoted?: number }[];
+  totalItemsCount?: number;
+  totalQuotedThisMonth?: number;
 }

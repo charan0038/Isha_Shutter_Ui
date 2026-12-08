@@ -85,7 +85,7 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 }
               }}
               alt="Isha Shutters Logo"
-              className="h-24 w-24 object-contain shrink-0"
+              className="h-28 w-28 object-contain shrink-0"
             />
             <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
               <h1 className="text-3xl font-extrabold tracking-tight uppercase leading-tight">
@@ -107,21 +107,31 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 {company?.tagline || 'ALL TYPE OF ROLLING SHUTTERS & FABRICATOR'}
               </p>
               <p className="text-xs text-slate-600 mt-1 max-w-md mx-auto">{companyAddress}</p>
-              <div className="text-xs mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5">
+              <div className="text-xs mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 leading-none">
                 {company?.website?.trim() && (
-                  <span className="inline-flex items-center gap-1 font-bold text-[#B08831]">
-                    <Globe className="w-3.5 h-3.5 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 font-bold text-[#B08831] leading-none whitespace-nowrap">
+                    <span
+                      data-pdf-contact-icon="true"
+                      className="inline-flex items-center justify-center shrink-0"
+                    >
+                      <Globe className="w-3 h-3 shrink-0" strokeWidth={2.25} />
+                    </span>
                     <span>{company.website.trim()}</span>
                   </span>
                 )}
                 {company?.email?.trim() && (
-                  <span className="inline-flex items-center gap-1 font-bold text-[#B08831]">
-                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 font-bold text-[#B08831] leading-none whitespace-nowrap">
+                    <span
+                      data-pdf-contact-icon="true"
+                      className="inline-flex items-center justify-center shrink-0"
+                    >
+                      <Mail className="w-3 h-3 shrink-0" strokeWidth={2.25} />
+                    </span>
                     <span>{company.email.trim()}</span>
                   </span>
                 )}
                 {company?.gstin?.trim() && (
-                  <span className="font-semibold text-[#2F281E]">
+                  <span className="font-semibold text-[#2F281E] leading-none whitespace-nowrap">
                     <span className="font-bold text-[#B08831]">GSTIN:</span> {company.gstin.trim()}
                   </span>
                 )}
@@ -291,7 +301,7 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 <span className="text-slate-600">Sub Total</span>
                 <span className="font-semibold">{formatINR(doc.subTotal)}</span>
               </div>
-              {doc.discountAmount > 0 && (
+              {!isInvoice && doc.discountAmount > 0 && (
                 <div className="flex justify-between text-rose-700">
                   <span>Discount</span>
                   <span>- {formatINR(doc.discountAmount)}</span>

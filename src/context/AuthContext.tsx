@@ -9,6 +9,7 @@ export type PrivilegeAction = 'view' | 'add' | 'edit' | 'delete' | 'print';
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  isAdmin: boolean;
   login: (userName: string, password: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -79,9 +80,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   };
 
+  const isAdmin = Boolean(user?.roles.some((r) => r.trim().toLowerCase() === 'admin'));
+
   const hasPrivilege = (menuCode: string, action: PrivilegeAction = 'view'): boolean => {
     if (!user) return false;
-    if (user.roles.some((r) => r.toLowerCase() === 'admin')) return true;
+    if (isAdmin) return true;
     const menu: UserMenuPrivilege | undefined = user.menus.find((m) => m.menuCode === menuCode);
     if (!menu) return false;
     switch (action) {
@@ -101,7 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser, hasPrivilege }}>
+    <AuthContext.Provider value={{ user, loading, isAdmin, login, logout, refreshUser, hasPrivilege }}>
       {children}
     </AuthContext.Provider>
   );

@@ -30,6 +30,7 @@ export const PrintDocumentModal: React.FC<Props> = ({
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const pdfSheetRef = useRef<HTMLDivElement>(null);
   const [fitScale, setFitScale] = useState(1);
   const [sheetHeight, setSheetHeight] = useState(1123);
   const [zoomFull, setZoomFull] = useState(false);
@@ -71,11 +72,12 @@ export const PrintDocumentModal: React.FC<Props> = ({
   };
 
   const handleDownloadPdf = async () => {
-    if (!sheetRef.current || downloading) return;
+    const target = pdfSheetRef.current || sheetRef.current;
+    if (!target || downloading) return;
     setDownloading(true);
     try {
       onAfterPrint?.();
-      await downloadElementAsPdf(sheetRef.current, docNo);
+      await downloadElementAsPdf(target, docNo);
     } catch {
       void showErrorAlert('Download Failed', 'Unable to generate PDF. Please try again.');
     } finally {
@@ -160,6 +162,19 @@ export const PrintDocumentModal: React.FC<Props> = ({
             />
           </div>
         </div>
+      </div>
+      {/* Unscaled offscreen sheet so mobile PDF downloads always match desktop A4 layout */}
+      <div
+        aria-hidden="true"
+        className="fixed -left-[10000px] top-0 pointer-events-none opacity-0 no-print"
+      >
+        <DocumentSheet
+          ref={pdfSheetRef}
+          type={type}
+          document={doc}
+          company={company}
+          terms={terms}
+        />
       </div>
     </div>,
     window.document.body
