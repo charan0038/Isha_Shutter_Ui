@@ -1,24 +1,41 @@
 import React, { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import api from '../api/client';
+import { readCache, swrFetch } from '../api/cache';
 import type { AuditLog } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
 
 const ACTIONS = ['ALL', 'LOGIN', 'CREATE', 'UPDATE', 'DELETE', 'PRINT'];
 
 export const AuditLogsPage: React.FC = () => {
-  const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [logs, setLogs] = useState<AuditLog[]>(() => readCache<AuditLog[]>('audit:ALL:') ?? []);
   const [action, setAction] = useState('ALL');
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !readCache<AuditLog[]>('audit:ALL:'));
 
   const load = async (act = action, q = search) => {
-    setLoading(true);
+    const cacheKey = `audit:${act}:${q}`;
+    const cached = readCache<AuditLog[]>(cacheKey);
+    if (cached) {
+      setLogs(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
-      const { data } = await api.get<AuditLog[]>('/security/audit-logs', {
-        params: { action: act, search: q || undefined, take: 200 },
-      });
-      setLogs(data);
+      await swrFetch<AuditLog[]>(
+        cacheKey,
+        async () => {
+          const { data } = await api.get<AuditLog[]>('/security/audit-logs', {
+            params: { action: act, search: q || undefined, take: 200 },
+          });
+          return data;
+        },
+        (data) => {
+          setLogs(data);
+          setLoading(false);
+        }
+      );
     } finally {
       setLoading(false);
     }

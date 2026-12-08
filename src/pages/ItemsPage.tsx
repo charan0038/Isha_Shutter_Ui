@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2, Plus, Search, Trash2, X } from 'lucide-react';
 import api, { getApiError } from '../api/client';
+import { invalidateCache, readCache, swrFetch } from '../api/cache';
 import type { Item, Unit } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { formatINR } from '../utils/format';
@@ -43,14 +44,21 @@ export const ItemsPage: React.FC = () => {
   const [unitErr, setUnitErr] = useState('');
 
   const loadAll = async (q = search) => {
-    setLoading(true);
+    const itemsKey = `items:${q}`;
+    const hasCached = readCache<Item[]>(itemsKey) !== null && readCache<Unit[]>('units') !== null;
+    if (!hasCached) setLoading(true);
     try {
-      const [iRes, uRes] = await Promise.all([
-        api.get<Item[]>('/items', { params: { search: q || undefined } }),
-        api.get<Unit[]>('/units'),
+      await Promise.all([
+        swrFetch(
+          itemsKey,
+          async () => (await api.get<Item[]>('/items', { params: { search: q || undefined } })).data,
+          (data) => {
+            setItems(data);
+            setLoading(false);
+          }
+        ),
+        swrFetch('units', async () => (await api.get<Unit[]>('/units')).data, setUnits),
       ]);
-      setItems(iRes.data);
-      setUnits(uRes.data);
     } finally {
       setLoading(false);
     }
@@ -103,6 +111,7 @@ export const ItemsPage: React.FC = () => {
       } else {
         await api.post('/items', itemForm);
       }
+      invalidateCache('items:');
       setItemModal(false);
       await loadAll();
       void showSuccessAlert('Saved!', editItemId ? 'Item updated successfully.' : 'Item added successfully.');
@@ -115,6 +124,7 @@ export const ItemsPage: React.FC = () => {
     if (!confirm(`Delete item "${it.itemName}"?`)) return;
     try {
       await api.delete(`/items/${it.itemId}`);
+      invalidateCache('items:');
       await loadAll();
     } catch (err) {
       alert(getApiError(err, 'Delete failed'));
@@ -130,6 +140,7 @@ export const ItemsPage: React.FC = () => {
       } else {
         await api.post('/units', { unitName });
       }
+      invalidateCache('units', 'items:');
       setUnitModal(false);
       await loadAll();
       void showSuccessAlert('Saved!', editUnitId ? 'Unit updated successfully.' : 'Unit added successfully.');
@@ -142,6 +153,7 @@ export const ItemsPage: React.FC = () => {
     if (!confirm(`Delete unit "${u.unitName}"?`)) return;
     try {
       await api.delete(`/units/${u.unitId}`);
+      invalidateCache('units', 'items:');
       await loadAll();
     } catch (err) {
       alert(getApiError(err, 'Delete failed'));

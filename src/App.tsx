@@ -1,17 +1,38 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
-import { QuotationsPage } from './pages/QuotationsPage';
-import { InvoicesPage } from './pages/InvoicesPage';
-import { CustomersPage } from './pages/CustomersPage';
-import { ItemsPage } from './pages/ItemsPage';
-import { MastersPage } from './pages/MastersPage';
-import { CompanyPage } from './pages/CompanyPage';
-import { SecurityPage } from './pages/SecurityPage';
-import { AuditLogsPage } from './pages/AuditLogsPage';
+
+const QuotationsPage = lazy(() =>
+  import('./pages/QuotationsPage').then((m) => ({ default: m.QuotationsPage }))
+);
+const InvoicesPage = lazy(() =>
+  import('./pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage }))
+);
+const CustomersPage = lazy(() =>
+  import('./pages/CustomersPage').then((m) => ({ default: m.CustomersPage }))
+);
+const ItemsPage = lazy(() =>
+  import('./pages/ItemsPage').then((m) => ({ default: m.ItemsPage }))
+);
+const MastersPage = lazy(() =>
+  import('./pages/MastersPage').then((m) => ({ default: m.MastersPage }))
+);
+const CompanyPage = lazy(() =>
+  import('./pages/CompanyPage').then((m) => ({ default: m.CompanyPage }))
+);
+const SecurityPage = lazy(() =>
+  import('./pages/SecurityPage').then((m) => ({ default: m.SecurityPage }))
+);
+const AuditLogsPage = lazy(() =>
+  import('./pages/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage }))
+);
+
+const PageFallback: React.FC = () => (
+  <div className="py-12 text-center text-slate-400 text-sm animate-pulse">Loading...</div>
+);
 
 const ProtectedRoute: React.FC<{ menuCode?: string; children: React.ReactNode }> = ({
   menuCode,
@@ -45,91 +66,93 @@ export const App: React.FC = () => {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <Layout />
-              </ProtectedRoute>
-            }
-          >
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
             <Route
-              index
+              path="/"
               element={
-                <ProtectedRoute menuCode="DASHBOARD">
-                  <DashboardPage />
+                <ProtectedRoute>
+                  <Layout />
                 </ProtectedRoute>
               }
-            />
-            <Route
-              path="quotations"
-              element={
-                <ProtectedRoute menuCode="QUOTATIONS">
-                  <QuotationsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="invoices"
-              element={
-                <ProtectedRoute menuCode="INVOICES">
-                  <InvoicesPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="customers"
-              element={
-                <ProtectedRoute menuCode="CUSTOMERS">
-                  <CustomersPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="items"
-              element={
-                <ProtectedRoute menuCode="ITEMS">
-                  <ItemsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="masters"
-              element={
-                <ProtectedRoute menuCode="MASTERS_SETTINGS">
-                  <MastersPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="company"
-              element={
-                <ProtectedRoute menuCode="COMPANY">
-                  <CompanyPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="security"
-              element={
-                <ProtectedRoute menuCode="SECURITY">
-                  <SecurityPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="audit"
-              element={
-                <ProtectedRoute menuCode="AUDIT">
-                  <AuditLogsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
+            >
+              <Route
+                index
+                element={
+                  <ProtectedRoute menuCode="DASHBOARD">
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="quotations"
+                element={
+                  <ProtectedRoute menuCode="QUOTATIONS">
+                    <QuotationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="invoices"
+                element={
+                  <ProtectedRoute menuCode="INVOICES">
+                    <InvoicesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="customers"
+                element={
+                  <ProtectedRoute menuCode="CUSTOMERS">
+                    <CustomersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="items"
+                element={
+                  <ProtectedRoute menuCode="ITEMS">
+                    <ItemsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="masters"
+                element={
+                  <ProtectedRoute menuCode="MASTERS_SETTINGS">
+                    <MastersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="company"
+                element={
+                  <ProtectedRoute menuCode="COMPANY">
+                    <CompanyPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="security"
+                element={
+                  <ProtectedRoute menuCode="SECURITY">
+                    <SecurityPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="audit"
+                element={
+                  <ProtectedRoute menuCode="AUDIT">
+                    <AuditLogsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );

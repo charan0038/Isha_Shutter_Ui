@@ -1,6 +1,3 @@
-import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
-
 const A4_WIDTH_PX = 794;
 
 async function imageUrlToDataUrl(src: string): Promise<string | null> {
@@ -47,7 +44,11 @@ async function prepareImagesForPdf(root: HTMLElement): Promise<Map<string, strin
 
 /** Captures an A4 sheet DOM node and downloads it as a clean A4 PDF. */
 export async function downloadElementAsPdf(element: HTMLElement, fileName: string): Promise<void> {
-  const imageMap = await prepareImagesForPdf(element);
+  const [{ default: html2canvas }, { default: jsPDF }, imageMap] = await Promise.all([
+    import('html2canvas'),
+    import('jspdf'),
+    prepareImagesForPdf(element),
+  ]);
 
   const canvas = await html2canvas(element, {
     scale: 2,

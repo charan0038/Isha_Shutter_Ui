@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Building2,
@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import type { UserMenuPrivilege } from '../types';
 import api, { getApiError } from '../api/client';
+import { readCache, swrFetch } from '../api/cache';
 import { showSuccessAlert } from '../utils/alert';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -43,6 +44,22 @@ export const Layout: React.FC = () => {
   const [newPassword, setNewPassword] = useState('');
   const [pwdMsg, setPwdMsg] = useState('');
   const [pwdErr, setPwdErr] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setTimeout(() => {
+      if (readCache('customers:lookup') === null) {
+        swrFetch('customers:lookup', async () => (await api.get('/customers/lookup')).data).catch(() => {});
+      }
+      if (readCache('items:lookup') === null) {
+        swrFetch('items:lookup', async () => (await api.get('/items/lookup')).data).catch(() => {});
+      }
+      if (readCache('company') === null) {
+        swrFetch('company', async () => (await api.get('/company')).data).catch(() => {});
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [user?.userId]);
 
   const handleLogout = () => {
     logout();

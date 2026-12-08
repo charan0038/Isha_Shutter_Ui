@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import api, { getApiError } from '../api/client';
+import { invalidateCache, readCache, swrFetch } from '../api/cache';
 import type {
   CompanyProfile,
   Customer,
@@ -69,38 +70,43 @@ export const QuotationsPage: React.FC = () => {
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
   const loadList = async (s = search, st = statusFilter) => {
-    setLoading(true);
+    const key = `quotations:${st}:${s}`;
+    const hasCached = readCache<QuotationList[]>(key) !== null;
+    if (!hasCached) setLoading(true);
     setError('');
     try {
-      const { data } = await api.get<QuotationList[]>('/quotations', {
-        params: { search: s || undefined, status: st },
-      });
-      setQuotations(data);
+      await swrFetch(
+        key,
+        async () =>
+          (
+            await api.get<QuotationList[]>('/quotations', {
+              params: { search: s || undefined, status: st },
+            })
+          ).data,
+        (data) => {
+          setQuotations(data);
+          setLoading(false);
+        }
+      );
     } catch (err) {
-      setError(getApiError(err, 'Failed to load quotations'));
-    } finally {
+      if (!hasCached) setError(getApiError(err, 'Failed to load quotations'));
       setLoading(false);
     }
   };
 
   useEffect(() => {
     loadList();
-    Promise.all([
-      api.get<Customer[]>('/customers/lookup'),
-      api.get<Item[]>('/items/lookup'),
-      api.get<CompanyProfile>('/company'),
-      api.get<TermsTemplate | null>('/terms-templates/default/QUOTATION'),
-    ])
-      .then(([cRes, iRes, compRes, tRes]) => {
-        setCustomers(cRes.data);
-        setMasterItems(iRes.data);
-        setCompany(compRes.data);
-        setTerms(tRes.data);
-      })
-      .catch(() => {});
+    swrFetch('customers:lookup', async () => (await api.get<Customer[]>('/customers/lookup')).data, setCustomers).catch(() => {});
+    swrFetch('items:lookup', async () => (await api.get<Item[]>('/items/lookup')).data, setMasterItems).catch(() => {});
+    swrFetch('company', async () => (await api.get<CompanyProfile>('/company')).data, setCompany).catch(() => {});
+    swrFetch(
+      'terms:QUOTATION',
+      async () => (await api.get<TermsTemplate | null>('/terms-templates/default/QUOTATION')).data,
+      setTerms
+    ).catch(() => {});
   }, []);
 
-  const openNew = async () => {
+  const openNew = () => {
     setEditingId(null);
     setQuotDate(todayISO());
     setValidUntil(addDaysISO(15));
@@ -121,13 +127,14 @@ export const QuotationsPage: React.FC = () => {
       },
     ]);
     setFormErr('');
-    try {
-      const { data } = await api.get<{ nextNumber: string }>('/document-sequences/next/QUOTATION');
-      setQuotNo(data.nextNumber);
-    } catch {
-      setQuotNo('');
-    }
+    setQuotNo('');
     setModalOpen(true);
+    api
+      .get<{ nextNumber: string }>('/document-sequences/next/QUOTATION')
+      .then(({ data }) => {
+        setQuotNo((prev) => prev || data.nextNumber);
+      })
+      .catch(() => {});
   };
 
   const openEdit = async (id: number) => {
@@ -193,6 +200,7 @@ export const QuotationsPage: React.FC = () => {
       } else {
         await api.post('/quotations', payload);
       }
+      invalidateCache('quotations:', 'dashboard');
       setModalOpen(false);
       await loadList();
       void showSuccessAlert('Saved!', editingId ? 'Quotation updated successfully.' : 'Quotation created successfully.');
@@ -206,6 +214,7 @@ export const QuotationsPage: React.FC = () => {
   const handleStatusChange = async (id: number, nextStatus: string) => {
     try {
       await api.patch(`/quotations/${id}/status`, { status: nextStatus });
+      invalidateCache('quotations:', 'dashboard');
       await loadList();
     } catch (err) {
       alert(getApiError(err, 'Failed to update status'));
@@ -216,6 +225,7 @@ export const QuotationsPage: React.FC = () => {
     if (!confirm(`Convert quotation ${q.quotNo} into an Invoice?`)) return;
     try {
       const { data } = await api.post(`/quotations/${q.quotationId}/convert-to-invoice`, {});
+      invalidateCache('quotations:', 'invoices:', 'dashboard');
       await loadList();
       void showSuccessAlert('Invoice Created!', `Created Invoice ${data.invoiceNo} successfully.`);
     } catch (err) {
@@ -227,6 +237,7 @@ export const QuotationsPage: React.FC = () => {
     if (!confirm(`Delete quotation ${q.quotNo}?`)) return;
     try {
       await api.delete(`/quotations/${q.quotationId}`);
+      invalidateCache('quotations:', 'dashboard');
       await loadList();
     } catch (err) {
       alert(getApiError(err, 'Failed to delete quotation'));
@@ -246,9 +257,11 @@ export const QuotationsPage: React.FC = () => {
     if (downloadingId !== null) return;
     setDownloadingId(id);
     try {
-      await api.post(`/quotations/${id}/log-print`);
-      const { data } = await api.get<QuotationDetail>(`/quotations/${id}`);
-      setPdfDoc(data);
+      const [detailRes] = await Promise.all([
+        api.get<QuotationDetail>(`/quotations/${id}`),
+        api.post(`/quotations/${id}/log-print`),
+      ]);
+      setPdfDoc(detailRes.data);
     } catch (err) {
       setDownloadingId(null);
       void showErrorAlert('Download Failed', getApiError(err, 'Failed to download quotation PDF'));

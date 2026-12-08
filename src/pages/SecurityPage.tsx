@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2, Plus, Save, Trash2, X } from 'lucide-react';
 import api, { getApiError } from '../api/client';
+import { invalidateCache, readCache, swrFetch } from '../api/cache';
 import type { Role, RolePrivilegeItem, SecurityUser } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { formatDate } from '../utils/format';
@@ -14,12 +15,19 @@ export const SecurityPage: React.FC = () => {
   const canDelete = hasPrivilege('SECURITY', 'delete');
 
   const [tab, setTab] = useState<'users' | 'roles' | 'privileges'>('users');
-  const [users, setUsers] = useState<SecurityUser[]>([]);
-  const [roles, setRoles] = useState<Role[]>([]);
+  const [users, setUsers] = useState<SecurityUser[]>(() => readCache<SecurityUser[]>('security:users') ?? []);
+  const [roles, setRoles] = useState<Role[]>(() => readCache<Role[]>('security:roles') ?? []);
 
   // Privileges Matrix
-  const [selectedRoleId, setSelectedRoleId] = useState<number>(0);
-  const [privileges, setPrivileges] = useState<RolePrivilegeItem[]>([]);
+  const [selectedRoleId, setSelectedRoleId] = useState<number>(() => {
+    const cachedRoles = readCache<Role[]>('security:roles');
+    return cachedRoles && cachedRoles.length > 0 ? cachedRoles[0].roleId : 0;
+  });
+  const [privileges, setPrivileges] = useState<RolePrivilegeItem[]>(() => {
+    const cachedRoles = readCache<Role[]>('security:roles');
+    const firstRoleId = cachedRoles && cachedRoles.length > 0 ? cachedRoles[0].roleId : 0;
+    return firstRoleId > 0 ? (readCache<RolePrivilegeItem[]>(`security:privs:${firstRoleId}`) ?? []) : [];
+  });
   const [privMsg, setPrivMsg] = useState('');
 
   // User Modal
@@ -43,15 +51,21 @@ export const SecurityPage: React.FC = () => {
   const [roleErr, setRoleErr] = useState('');
 
   const loadAll = async () => {
-    const [uRes, rRes] = await Promise.all([
-      api.get<SecurityUser[]>('/security/users'),
-      api.get<Role[]>('/security/roles'),
+    await Promise.all([
+      swrFetch<SecurityUser[]>(
+        'security:users',
+        async () => (await api.get<SecurityUser[]>('/security/users')).data,
+        setUsers
+      ),
+      swrFetch<Role[]>(
+        'security:roles',
+        async () => (await api.get<Role[]>('/security/roles')).data,
+        (data) => {
+          setRoles(data);
+          setSelectedRoleId((prev) => (prev === 0 && data.length > 0 ? data[0].roleId : prev));
+        }
+      ),
     ]);
-    setUsers(uRes.data);
-    setRoles(rRes.data);
-    if (rRes.data.length > 0 && !selectedRoleId) {
-      setSelectedRoleId(rRes.data[0].roleId);
-    }
   };
 
   useEffect(() => {
@@ -60,9 +74,11 @@ export const SecurityPage: React.FC = () => {
 
   useEffect(() => {
     if (selectedRoleId > 0) {
-      api.get<RolePrivilegeItem[]>(`/security/privileges/${selectedRoleId}`).then((res) => {
-        setPrivileges(res.data);
-      });
+      swrFetch<RolePrivilegeItem[]>(
+        `security:privs:${selectedRoleId}`,
+        async () => (await api.get<RolePrivilegeItem[]>(`/security/privileges/${selectedRoleId}`)).data,
+        setPrivileges
+      ).catch(() => {});
     }
   }, [selectedRoleId]);
 
@@ -83,6 +99,7 @@ export const SecurityPage: React.FC = () => {
         await api.post('/security/users', userForm);
       }
       setUserModal(false);
+      invalidateCache('security:');
       await loadAll();
       void showSuccessAlert('Saved!', editUserId ? 'User updated successfully.' : 'User created successfully.');
     } catch (err) {
@@ -94,6 +111,7 @@ export const SecurityPage: React.FC = () => {
     if (!confirm(`Delete user "${u.userName}"?`)) return;
     try {
       await api.delete(`/security/users/${u.userId}`);
+      invalidateCache('security:');
       await loadAll();
     } catch (err) {
       alert(getApiError(err, 'Delete failed'));
@@ -107,6 +125,7 @@ export const SecurityPage: React.FC = () => {
       if (editRoleId) await api.put(`/security/roles/${editRoleId}`, roleForm);
       else await api.post('/security/roles', roleForm);
       setRoleModal(false);
+      invalidateCache('security:');
       await loadAll();
       void showSuccessAlert('Saved!', editRoleId ? 'Role updated successfully.' : 'Role created successfully.');
     } catch (err) {
@@ -118,6 +137,7 @@ export const SecurityPage: React.FC = () => {
     if (!confirm(`Delete role "${r.roleName}"?`)) return;
     try {
       await api.delete(`/security/roles/${r.roleId}`);
+      invalidateCache('security:');
       await loadAll();
     } catch (err) {
       alert(getApiError(err, 'Delete failed'));
@@ -147,6 +167,7 @@ export const SecurityPage: React.FC = () => {
           canPrint: p.canPrint,
         })),
       });
+      invalidateCache(`security:privs:${selectedRoleId}`);
       setPrivMsg('Role privileges saved successfully.');
       await refreshUser();
       void showSuccessAlert('Saved!', 'Role privileges saved successfully.');

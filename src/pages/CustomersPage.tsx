@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2, Plus, Search, Trash2, X } from 'lucide-react';
 import api, { getApiError } from '../api/client';
+import { invalidateCache, readCache, swrFetch } from '../api/cache';
 import type { Customer } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { showSuccessAlert } from '../utils/alert';
@@ -35,14 +36,21 @@ export const CustomersPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const load = async (q = search) => {
-    setLoading(true);
+    const key = `customers:${q}`;
+    const hasCached = readCache<Customer[]>(key) !== null;
+    if (!hasCached) setLoading(true);
     setError('');
     try {
-      const { data } = await api.get<Customer[]>('/customers', { params: { search: q || undefined } });
-      setCustomers(data);
+      await swrFetch(
+        key,
+        async () => (await api.get<Customer[]>('/customers', { params: { search: q || undefined } })).data,
+        (data) => {
+          setCustomers(data);
+          setLoading(false);
+        }
+      );
     } catch (err) {
-      setError(getApiError(err, 'Failed to load customers'));
-    } finally {
+      if (!hasCached) setError(getApiError(err, 'Failed to load customers'));
       setLoading(false);
     }
   };
@@ -96,6 +104,7 @@ export const CustomersPage: React.FC = () => {
       } else {
         await api.post('/customers', payload);
       }
+      invalidateCache('customers:', 'dashboard');
       setModalOpen(false);
       await load();
       void showSuccessAlert('Saved!', editingId ? 'Customer updated successfully.' : 'Customer added successfully.');
@@ -110,6 +119,7 @@ export const CustomersPage: React.FC = () => {
     if (!confirm(`Delete customer "${c.customerName}"?`)) return;
     try {
       await api.delete(`/customers/${c.customerId}`);
+      invalidateCache('customers:', 'dashboard');
       await load();
     } catch (err) {
       alert(getApiError(err, 'Delete failed'));

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2, Plus, Trash2, Upload, X } from 'lucide-react';
 import api, { getApiError, resolveApiAssetUrl } from '../api/client';
+import { invalidateCache, swrFetch } from '../api/cache';
 import type { BankAccount, CompanyProfile } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { INDIAN_STATE_CODES } from '../utils/format';
@@ -45,8 +46,7 @@ export const CompanyPage: React.FC = () => {
     isActive: true,
   });
 
-  const load = async () => {
-    const { data } = await api.get<CompanyProfile>('/company');
+  const applyProfile = (data: CompanyProfile) => {
     setProfile(data);
     setForm({
       companyName: data.companyName || '',
@@ -64,6 +64,14 @@ export const CompanyPage: React.FC = () => {
     });
   };
 
+  const load = async () => {
+    await swrFetch(
+      'company',
+      async () => (await api.get<CompanyProfile>('/company')).data,
+      applyProfile
+    );
+  };
+
   useEffect(() => {
     load();
   }, []);
@@ -78,6 +86,7 @@ export const CompanyPage: React.FC = () => {
         ...form,
         gstin: form.gstin.trim() || null,
       });
+      invalidateCache('company');
       setMsg('Company profile updated successfully.');
       await load();
       void showSuccessAlert('Saved!', 'Company profile updated successfully.');
@@ -97,6 +106,7 @@ export const CompanyPage: React.FC = () => {
       await api.post(`/company/upload/${kind}`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+      invalidateCache('company');
       await load();
       void showSuccessAlert('Uploaded!', `${kind === 'logo' ? 'Company logo' : 'Signature'} updated successfully.`);
     } catch (error) {
@@ -123,6 +133,7 @@ export const CompanyPage: React.FC = () => {
     try {
       if (editBankId) await api.put(`/company/banks/${editBankId}`, bankForm);
       else await api.post('/company/banks', bankForm);
+      invalidateCache('company');
       setBankModal(false);
       await load();
       void showSuccessAlert('Saved!', editBankId ? 'Bank account updated successfully.' : 'Bank account added successfully.');
@@ -134,6 +145,7 @@ export const CompanyPage: React.FC = () => {
   const deleteBank = async (id: number) => {
     if (!confirm('Delete this bank account?')) return;
     await api.delete(`/company/banks/${id}`);
+    invalidateCache('company');
     await load();
   };
 

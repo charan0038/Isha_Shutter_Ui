@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import api, { getApiError } from '../api/client';
+import { invalidateCache, readCache, swrFetch } from '../api/cache';
 import type {
   CompanyProfile,
   Customer,
@@ -67,38 +68,43 @@ export const InvoicesPage: React.FC = () => {
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
   const loadList = async (s = search, st = statusFilter) => {
-    setLoading(true);
+    const key = `invoices:${st}:${s}`;
+    const hasCached = readCache<InvoiceList[]>(key) !== null;
+    if (!hasCached) setLoading(true);
     setError('');
     try {
-      const { data } = await api.get<InvoiceList[]>('/invoices', {
-        params: { search: s || undefined, status: st },
-      });
-      setInvoices(data);
+      await swrFetch(
+        key,
+        async () =>
+          (
+            await api.get<InvoiceList[]>('/invoices', {
+              params: { search: s || undefined, status: st },
+            })
+          ).data,
+        (data) => {
+          setInvoices(data);
+          setLoading(false);
+        }
+      );
     } catch (err) {
-      setError(getApiError(err, 'Failed to load invoices'));
-    } finally {
+      if (!hasCached) setError(getApiError(err, 'Failed to load invoices'));
       setLoading(false);
     }
   };
 
   useEffect(() => {
     loadList();
-    Promise.all([
-      api.get<Customer[]>('/customers/lookup'),
-      api.get<Item[]>('/items/lookup'),
-      api.get<CompanyProfile>('/company'),
-      api.get<TermsTemplate | null>('/terms-templates/default/INVOICE'),
-    ])
-      .then(([cRes, iRes, compRes, tRes]) => {
-        setCustomers(cRes.data);
-        setMasterItems(iRes.data);
-        setCompany(compRes.data);
-        setTerms(tRes.data);
-      })
-      .catch(() => {});
+    swrFetch('customers:lookup', async () => (await api.get<Customer[]>('/customers/lookup')).data, setCustomers).catch(() => {});
+    swrFetch('items:lookup', async () => (await api.get<Item[]>('/items/lookup')).data, setMasterItems).catch(() => {});
+    swrFetch('company', async () => (await api.get<CompanyProfile>('/company')).data, setCompany).catch(() => {});
+    swrFetch(
+      'terms:INVOICE',
+      async () => (await api.get<TermsTemplate | null>('/terms-templates/default/INVOICE')).data,
+      setTerms
+    ).catch(() => {});
   }, []);
 
-  const openNew = async () => {
+  const openNew = () => {
     setEditingId(null);
     setInvoiceDate(todayISO());
     setDueDate(addDaysISO(15));
@@ -119,13 +125,14 @@ export const InvoicesPage: React.FC = () => {
       },
     ]);
     setFormErr('');
-    try {
-      const { data } = await api.get<{ nextNumber: string }>('/document-sequences/next/INVOICE');
-      setInvoiceNo(data.nextNumber);
-    } catch {
-      setInvoiceNo('');
-    }
+    setInvoiceNo('');
     setModalOpen(true);
+    api
+      .get<{ nextNumber: string }>('/document-sequences/next/INVOICE')
+      .then(({ data }) => {
+        setInvoiceNo((prev) => prev || data.nextNumber);
+      })
+      .catch(() => {});
   };
 
   const openEdit = async (id: number) => {
@@ -192,6 +199,7 @@ export const InvoicesPage: React.FC = () => {
       } else {
         await api.post('/invoices', payload);
       }
+      invalidateCache('invoices:', 'dashboard');
       setModalOpen(false);
       await loadList();
       void showSuccessAlert('Saved!', editingId ? 'Invoice updated successfully.' : 'Invoice created successfully.');
@@ -206,6 +214,7 @@ export const InvoicesPage: React.FC = () => {
     if (!confirm(`Cancel invoice ${inv.invoiceNo}?`)) return;
     try {
       await api.patch(`/invoices/${inv.invoiceId}/cancel`);
+      invalidateCache('invoices:', 'dashboard');
       await loadList();
     } catch (err) {
       alert(getApiError(err, 'Failed to cancel invoice'));
@@ -216,6 +225,7 @@ export const InvoicesPage: React.FC = () => {
     if (!confirm(`Delete invoice ${inv.invoiceNo}?`)) return;
     try {
       await api.delete(`/invoices/${inv.invoiceId}`);
+      invalidateCache('invoices:', 'dashboard');
       await loadList();
     } catch (err) {
       alert(getApiError(err, 'Failed to delete invoice'));
@@ -235,9 +245,11 @@ export const InvoicesPage: React.FC = () => {
     if (downloadingId !== null) return;
     setDownloadingId(id);
     try {
-      await api.post(`/invoices/${id}/log-print`);
-      const { data } = await api.get<InvoiceDetail>(`/invoices/${id}`);
-      setPdfDoc(data);
+      const [detailRes] = await Promise.all([
+        api.get<InvoiceDetail>(`/invoices/${id}`),
+        api.post(`/invoices/${id}/log-print`),
+      ]);
+      setPdfDoc(detailRes.data);
     } catch (err) {
       setDownloadingId(null);
       void showErrorAlert('Download Failed', getApiError(err, 'Failed to download invoice PDF'));

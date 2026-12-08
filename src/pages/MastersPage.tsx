@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2, Plus, Trash2, X } from 'lucide-react';
 import api, { getApiError } from '../api/client';
+import { invalidateCache, swrFetch } from '../api/cache';
 import type { DocumentSequence, TermsTemplate } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { ResponsiveSelect } from '../components/ResponsiveSelect';
@@ -38,12 +39,10 @@ export const MastersPage: React.FC = () => {
   });
 
   const load = async () => {
-    const [tRes, sRes] = await Promise.all([
-      api.get<TermsTemplate[]>('/terms-templates'),
-      api.get<DocumentSequence[]>('/document-sequences'),
+    await Promise.all([
+      swrFetch('terms:all', async () => (await api.get<TermsTemplate[]>('/terms-templates')).data, setTerms),
+      swrFetch('sequences:all', async () => (await api.get<DocumentSequence[]>('/document-sequences')).data, setSequences),
     ]);
-    setTerms(tRes.data);
-    setSequences(sRes.data);
   };
 
   useEffect(() => {
@@ -55,6 +54,7 @@ export const MastersPage: React.FC = () => {
     try {
       if (editTermId) await api.put(`/terms-templates/${editTermId}`, termForm);
       else await api.post('/terms-templates', termForm);
+      invalidateCache('terms:');
       setTermModal(false);
       await load();
       void showSuccessAlert('Saved!', editTermId ? 'Terms template updated.' : 'Terms template added.');
@@ -66,6 +66,7 @@ export const MastersPage: React.FC = () => {
   const deleteTerm = async (id: number) => {
     if (!confirm('Delete this terms template?')) return;
     await api.delete(`/terms-templates/${id}`);
+    invalidateCache('terms:');
     await load();
   };
 
@@ -74,6 +75,7 @@ export const MastersPage: React.FC = () => {
     try {
       if (editSeqId) await api.put(`/document-sequences/${editSeqId}`, seqForm);
       else await api.post('/document-sequences', seqForm);
+      invalidateCache('sequences:');
       setSeqModal(false);
       await load();
       void showSuccessAlert('Saved!', editSeqId ? 'Document sequence updated.' : 'Document sequence added.');
@@ -85,6 +87,7 @@ export const MastersPage: React.FC = () => {
   const deleteSeq = async (id: number) => {
     if (!confirm('Delete this document sequence?')) return;
     await api.delete(`/document-sequences/${id}`);
+    invalidateCache('sequences:');
     await load();
   };
 

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import axios from 'axios';
 import api, { clearAuthStorage, refreshAccessToken } from '../api/client';
+import { invalidateCache } from '../api/cache';
 import type { AuthUser, LoginResponse, UserMenuPrivilege } from '../types';
 
 export type PrivilegeAction = 'view' | 'add' | 'edit' | 'delete' | 'print';
@@ -21,9 +22,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cached = localStorage.getItem('isha_user');
     return cached ? (JSON.parse(cached) as AuthUser) : null;
   });
-  const [loading, setLoading] = useState<boolean>(
-    Boolean(localStorage.getItem('isha_token') || localStorage.getItem('isha_refresh_token'))
-  );
+  const [loading, setLoading] = useState<boolean>(() => {
+    const hasCachedUser = Boolean(localStorage.getItem('isha_user'));
+    const hasTokens = Boolean(localStorage.getItem('isha_token') || localStorage.getItem('isha_refresh_token'));
+    return !hasCachedUser && hasTokens;
+  });
 
   const refreshUser = async () => {
     let token = localStorage.getItem('isha_token');
@@ -72,6 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       api.post('/auth/logout', { refreshToken }).catch(() => {});
     }
     clearAuthStorage();
+    invalidateCache();
     setUser(null);
   };
 

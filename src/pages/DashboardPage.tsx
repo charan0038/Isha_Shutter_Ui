@@ -14,6 +14,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import api, { getApiError } from '../api/client';
+import { readCache, swrFetch } from '../api/cache';
 import type { DashboardSummary } from '../types';
 import { formatDate, formatINR } from '../utils/format';
 import { StatusBadge } from '../components/StatusBadge';
@@ -43,27 +44,41 @@ function useCountUp(target: number, durationMs = 750): number {
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
-  const [data, setData] = useState<DashboardSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCached = readCache<DashboardSummary>('dashboard');
+  const [data, setData] = useState<DashboardSummary | null>(initialCached);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState('');
-  const [activeMonthIdx, setActiveMonthIdx] = useState<number | null>(null);
-  const [ringReady, setRingReady] = useState(false);
+  const [activeMonthIdx, setActiveMonthIdx] = useState<number | null>(
+    initialCached && initialCached.monthlyRevenue.length > 0
+      ? initialCached.monthlyRevenue.length - 1
+      : null
+  );
+  const [ringReady, setRingReady] = useState(Boolean(initialCached));
 
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await api.get<DashboardSummary>('/dashboard');
-        setData(res.data);
-        if (res.data.monthlyRevenue.length > 0) {
-          setActiveMonthIdx(res.data.monthlyRevenue.length - 1);
-        }
-        setTimeout(() => setRingReady(true), 80);
-      } catch (err) {
-        setError(getApiError(err, 'Unable to load dashboard'));
-      } finally {
+    let active = true;
+    swrFetch(
+      'dashboard',
+      async () => (await api.get<DashboardSummary>('/dashboard')).data,
+      (resData) => {
+        if (!active) return;
+        setData(resData);
         setLoading(false);
+        if (resData.monthlyRevenue.length > 0) {
+          setActiveMonthIdx((prev) => prev ?? resData.monthlyRevenue.length - 1);
+        }
+        setTimeout(() => active && setRingReady(true), 60);
       }
-    })();
+    ).catch((err) => {
+      if (!active) return;
+      if (!readCache<DashboardSummary>('dashboard')) {
+        setError(getApiError(err, 'Unable to load dashboard'));
+      }
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const animInvoiced = useCountUp(data?.totalInvoicedThisMonth ?? 0);
