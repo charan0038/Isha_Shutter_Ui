@@ -83,7 +83,9 @@ export const Layout: React.FC = () => {
     }
   };
 
-  const menus = user?.menus ?? [];
+  const menus = (user?.menus ?? []).filter(
+    (m) => m.menuCode !== 'AUDIT' && m.routePath !== '/audit'
+  );
   const mobileBottomMenus = MOBILE_BOTTOM_CODES.map((code) =>
     menus.find((m) => m.menuCode === code)
   ).filter((m): m is UserMenuPrivilege => Boolean(m));

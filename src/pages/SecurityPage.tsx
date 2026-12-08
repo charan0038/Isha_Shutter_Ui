@@ -457,7 +457,7 @@ export const SecurityPage: React.FC = () => {
 
           {/* Mobile Privilege Cards */}
           <div className="md:hidden space-y-3">
-            {privileges.map((p) => (
+            {privileges.filter((p) => p.menuCode !== 'AUDIT').map((p) => (
               <div key={p.menuId} className="border border-slate-200 rounded-xl p-3.5 space-y-2.5 bg-slate-50/70">
                 <div>
                   <div className="font-bold text-sm text-slate-900">{p.menuName}</div>
@@ -505,7 +505,7 @@ export const SecurityPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {privileges.map((p) => (
+                {privileges.filter((p) => p.menuCode !== 'AUDIT').map((p) => (
                   <tr key={p.menuId} className="hover:bg-slate-50">
                     <td className="px-4 py-2.5 font-semibold text-slate-900">
                       {p.menuName}{' '}

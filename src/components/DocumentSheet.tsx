@@ -88,7 +88,7 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
               className="h-28 w-28 object-contain shrink-0"
             />
             <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
-              <h1 className="text-3xl font-extrabold tracking-tight uppercase leading-tight">
+              <h1 className="text-2xl font-extrabold tracking-tight uppercase">
                 {(() => {
                   const fullName = (company?.companyName || 'Isha Shutters').trim();
                   const spaceIdx = fullName.indexOf(' ');

@@ -26,9 +26,6 @@ const CompanyPage = lazy(() =>
 const SecurityPage = lazy(() =>
   import('./pages/SecurityPage').then((m) => ({ default: m.SecurityPage }))
 );
-const AuditLogsPage = lazy(() =>
-  import('./pages/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage }))
-);
 
 const PageFallback: React.FC = () => (
   <div className="py-12 text-center text-slate-400 text-sm animate-pulse">Loading...</div>
@@ -141,14 +138,7 @@ export const App: React.FC = () => {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="audit"
-                element={
-                  <ProtectedRoute menuCode="AUDIT">
-                    <AuditLogsPage />
-                  </ProtectedRoute>
-                }
-              />
+              <Route path="audit" element={<Navigate to="/" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
