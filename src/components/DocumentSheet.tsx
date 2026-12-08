@@ -45,8 +45,6 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
       .filter(Boolean)
       .join(', ');
 
-    const logoSrc = resolveApiAssetUrl(company?.logoPath) || '/logo.jpg';
-
     return (
       <div
         ref={ref}
@@ -79,7 +77,7 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
           {/* Header */}
           <div className="flex flex-row items-center justify-between gap-4 pb-4 border-b-2 border-slate-800">
             <img
-              src={logoSrc}
+              src="/logo-icon.jpg"
               onError={(e) => {
                 const target = e.currentTarget;
                 if (!target.src.endsWith('/logo.jpg')) {
@@ -87,37 +85,35 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 }
               }}
               alt="Isha Shutters Logo"
-              className="h-24 w-24 object-contain border border-slate-200 rounded-lg p-1 bg-white shrink-0"
+              className="h-24 w-24 object-contain border border-slate-200 rounded-lg p-1.5 bg-white shrink-0"
             />
             <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
               <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 uppercase">
                 {company?.companyName || 'Isha Shutters'}
               </h1>
-              {company?.tagline && <p className="text-xs text-slate-600 mt-0.5">{company.tagline}</p>}
+              <p className="text-xs font-semibold tracking-wide text-slate-700 mt-0.5">
+                {company?.tagline || 'ALL TYPE OF ROLLING SHUTTERS & FABRICATOR'}
+              </p>
               <p className="text-xs text-slate-600 mt-1 max-w-md mx-auto">{companyAddress}</p>
-              <div className="text-xs mt-1.5 flex flex-wrap justify-center gap-2">
-                {company?.phone?.trim() && (
-                  <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 font-bold text-slate-900">
-                    Phone: {company.phone.trim()}
-                  </span>
+              <div className="text-xs mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-0.5 text-slate-800">
+                {company?.website?.trim() && (
+                  <span className="font-semibold">Website: {company.website.trim()}</span>
                 )}
                 {company?.email?.trim() && (
-                  <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 font-bold text-slate-900">
-                    Email: {company.email.trim()}
-                  </span>
+                  <span className="font-semibold">Email: {company.email.trim()}</span>
                 )}
                 {company?.gstin?.trim() && (
-                  <span className="px-2 py-0.5 font-semibold text-slate-800">
-                    GSTIN: {company.gstin.trim()}
-                  </span>
+                  <span className="font-semibold">GSTIN: {company.gstin.trim()}</span>
                 )}
               </div>
             </div>
 
             <div className="text-right shrink-0">
-              <div className="inline-block px-3 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-wider rounded">
-                {isInvoice ? 'Invoice' : 'Rate Quotation'}
-              </div>
+              {company?.phone?.trim() && (
+                <div className="inline-block px-3 py-1 bg-slate-900 text-white text-xs font-bold tracking-wider rounded">
+                  Ph: {company.phone.trim()}
+                </div>
+              )}
               <div className="mt-2 text-lg font-bold text-slate-900">
                 {isInvoice ? inv?.invoiceNo : quot?.quotNo}
               </div>
