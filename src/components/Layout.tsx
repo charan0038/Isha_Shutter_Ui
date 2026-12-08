@@ -193,9 +193,9 @@ export const Layout: React.FC = () => {
       {mobileBottomMenus.length > 0 && (
         <nav
           aria-label="Mobile navigation"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-gradient-to-r from-slate-900 via-blue-900 to-slate-900 border-t border-slate-800/80 shadow-[0_-4px_16px_-4px_rgba(15,23,42,0.35)] no-print pb-[env(safe-area-inset-bottom)]"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pointer-events-none no-print"
         >
-          <div className="grid grid-flow-col auto-cols-fr max-w-lg mx-auto">
+          <div className="pointer-events-auto grid grid-flow-col auto-cols-fr max-w-md mx-auto rounded-2xl bg-gradient-to-r from-slate-900 via-blue-900 to-slate-900 border border-white/15 shadow-[0_12px_32px_-6px_rgba(15,23,42,0.6)] backdrop-blur-md px-1.5 py-1.5">
             {mobileBottomMenus.map((m) => {
               const Icon = (m.iconName && ICON_MAP[m.iconName]) || LayoutDashboard;
               return (
@@ -204,26 +204,28 @@ export const Layout: React.FC = () => {
                   to={m.routePath || '/'}
                   end={m.routePath === '/'}
                   className={({ isActive }) =>
-                    `group relative flex flex-col items-center justify-center gap-0.5 py-2 px-1 text-[11px] font-medium transition-all duration-200 active:scale-90 ${
-                      isActive ? 'text-white font-semibold' : 'text-slate-300 hover:text-white'
+                    `group relative flex flex-col items-center justify-center gap-1 py-1 px-1 text-[11px] font-medium transition-all duration-200 active:scale-90 ${
+                      isActive ? 'text-white font-semibold' : 'text-slate-300/90 hover:text-white'
                     }`
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      {isActive && (
-                        <span className="absolute top-0 w-9 h-0.5 rounded-full bg-gradient-to-r from-sky-400 via-blue-400 to-amber-400 animate-nav-indicator" />
-                      )}
                       <span
-                        className={`p-1.5 rounded-xl transition-all duration-300 ${
+                        className={`px-3.5 py-1.5 rounded-full transition-all duration-300 ${
                           isActive
-                            ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white ring-2 ring-blue-300/40 animate-nav-pop'
-                            : 'group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:bg-white/10'
+                            ? 'bg-gradient-to-r from-blue-500 to-sky-500 text-white ring-1 ring-white/25 animate-nav-pop'
+                            : 'group-hover:bg-white/10 group-hover:scale-105'
                         }`}
                       >
-                        <Icon className="w-5 h-5" />
+                        <Icon className="w-[18px] h-[18px]" />
                       </span>
-                      <span className="truncate max-w-full transition-transform duration-200">{m.menuName}</span>
+                      <span className="truncate max-w-full leading-none">{m.menuName}</span>
+                      <span
+                        className={`h-0.5 rounded-full transition-all duration-300 ${
+                          isActive ? 'w-4 bg-amber-400 animate-nav-indicator' : 'w-0 bg-transparent'
+                        }`}
+                      />
                     </>
                   )}
                 </NavLink>

@@ -57,13 +57,13 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
         }}
         className="relative overflow-hidden bg-white p-8 shadow-xl border border-slate-200 min-h-[1123px] flex flex-col justify-between print-container text-slate-900"
       >
-        {/* Centered Logo Watermark */}
+        {/* Centered Logo Watermark (I icon only) */}
         <div
           aria-hidden="true"
           className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0"
         >
           <img
-            src={logoSrc}
+            src="/logo-icon.jpg"
             onError={(e) => {
               const target = e.currentTarget;
               if (!target.src.endsWith('/logo.jpg')) {
@@ -71,39 +71,46 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
               }
             }}
             alt=""
-            className="w-[430px] h-[430px] object-contain opacity-[0.08] translate-y-16"
+            className="w-[340px] h-[420px] object-contain opacity-[0.08] translate-y-16"
           />
         </div>
 
         <div className="relative z-10">
           {/* Header */}
-          <div className="flex flex-row justify-between gap-4 pb-4 border-b-2 border-slate-800">
-            <div className="flex items-start gap-4">
-              <img
-                src={logoSrc}
-                onError={(e) => {
-                  const target = e.currentTarget;
-                  if (!target.src.endsWith('/logo.jpg')) {
-                    target.src = '/logo.jpg';
-                  }
-                }}
-                alt="Isha Shutters Logo"
-                className="h-24 w-24 object-contain border border-slate-200 rounded-lg p-1 bg-white shrink-0"
-              />
-              <div>
-                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 uppercase">
-                  {company?.companyName || 'Isha Shutters'}
-                </h1>
-                {company?.tagline && <p className="text-xs text-slate-600 mt-0.5">{company.tagline}</p>}
-                <p className="text-xs text-slate-600 mt-1 max-w-md">{companyAddress}</p>
-                <div className="text-xs text-slate-700 mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
-                  {company?.phone?.trim() && <span>Phone: {company.phone.trim()}</span>}
-                  {company?.email?.trim() && <span>Email: {company.email.trim()}</span>}
-                  {company?.gstin?.trim() && (
-                    <span className="font-semibold">GSTIN: {company.gstin.trim()}</span>
-                  )}
-                  {company?.stateCode?.trim() && <span>State Code: {company.stateCode.trim()}</span>}
-                </div>
+          <div className="flex flex-row items-center justify-between gap-4 pb-4 border-b-2 border-slate-800">
+            <img
+              src={logoSrc}
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (!target.src.endsWith('/logo.jpg')) {
+                  target.src = '/logo.jpg';
+                }
+              }}
+              alt="Isha Shutters Logo"
+              className="h-24 w-24 object-contain border border-slate-200 rounded-lg p-1 bg-white shrink-0"
+            />
+            <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 uppercase">
+                {company?.companyName || 'Isha Shutters'}
+              </h1>
+              {company?.tagline && <p className="text-xs text-slate-600 mt-0.5">{company.tagline}</p>}
+              <p className="text-xs text-slate-600 mt-1 max-w-md mx-auto">{companyAddress}</p>
+              <div className="text-xs mt-1.5 flex flex-wrap justify-center gap-2">
+                {company?.phone?.trim() && (
+                  <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 font-bold text-slate-900">
+                    Phone: {company.phone.trim()}
+                  </span>
+                )}
+                {company?.email?.trim() && (
+                  <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 font-bold text-slate-900">
+                    Email: {company.email.trim()}
+                  </span>
+                )}
+                {company?.gstin?.trim() && (
+                  <span className="px-2 py-0.5 font-semibold text-slate-800">
+                    GSTIN: {company.gstin.trim()}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -194,7 +201,7 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
           <div className="mt-4">
             <table className="w-full border-collapse border border-slate-300 text-xs">
               <thead>
-                <tr className="bg-slate-100/80 text-slate-800">
+                <tr className="bg-amber-200 text-slate-900 font-bold">
                   <th className="border border-slate-300 px-2 py-2 text-center w-10">S.No</th>
                   <th className="border border-slate-300 px-2 py-2 text-left">Material / Description</th>
                   {isInvoice && <th className="border border-slate-300 px-2 py-2 text-center w-16">HSN</th>}
