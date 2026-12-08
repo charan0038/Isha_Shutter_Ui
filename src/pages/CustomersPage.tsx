@@ -3,9 +3,7 @@ import { Edit2, Plus, Search, Trash2, X } from 'lucide-react';
 import api, { getApiError } from '../api/client';
 import type { Customer } from '../types';
 import { useAuth } from '../context/AuthContext';
-import { INDIAN_STATE_CODES } from '../utils/format';
 import { showSuccessAlert } from '../utils/alert';
-import { ResponsiveSelect } from '../components/ResponsiveSelect';
 
 const EMPTY_FORM = {
   customerCode: '',
@@ -16,10 +14,6 @@ const EMPTY_FORM = {
   gstin: '',
   addressLine1: '',
   addressLine2: '',
-  city: '',
-  state: 'Tamil Nadu',
-  stateCode: '33',
-  pincode: '',
   isActive: true,
 };
 
@@ -76,10 +70,6 @@ export const CustomersPage: React.FC = () => {
       gstin: c.gstin || '',
       addressLine1: c.addressLine1 || '',
       addressLine2: c.addressLine2 || '',
-      city: c.city || '',
-      state: c.state || '',
-      stateCode: c.stateCode || '',
-      pincode: c.pincode || '',
       isActive: c.isActive,
     });
     setFormErr('');
@@ -91,9 +81,15 @@ export const CustomersPage: React.FC = () => {
     setFormErr('');
     setSaving(true);
     try {
+      const trimmedGstin = form.gstin.trim().toUpperCase();
+      const derivedStateCode = /^[0-9]{2}/.test(trimmedGstin) ? trimmedGstin.slice(0, 2) : null;
       const payload = {
         ...form,
-        gstin: form.gstin.trim() || null,
+        gstin: trimmedGstin || null,
+        city: null,
+        state: null,
+        stateCode: derivedStateCode,
+        pincode: null,
       };
       if (editingId) {
         await api.put(`/customers/${editingId}`, payload);
@@ -120,21 +116,12 @@ export const CustomersPage: React.FC = () => {
     }
   };
 
-  const handleStateSelect = (code: string) => {
-    const found = INDIAN_STATE_CODES.find((s) => s.code === code);
-    setForm((prev) => ({
-      ...prev,
-      stateCode: code,
-      state: found ? found.name : prev.state,
-    }));
-  };
-
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
-          <p className="text-sm text-slate-500">Manage customer profiles, GSTIN & state codes</p>
+          <p className="text-sm text-slate-500">Manage customer profiles, GSTIN & addresses</p>
         </div>
         {canAdd && (
           <button
@@ -159,7 +146,7 @@ export const CustomersPage: React.FC = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, code, phone, GSTIN, city..."
+            placeholder="Search by name, code, phone, GSTIN..."
             className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
           />
         </div>
@@ -202,10 +189,8 @@ export const CustomersPage: React.FC = () => {
               <div className="text-xs text-slate-600 space-y-0.5">
                 <div>Phone: <span className="font-medium text-slate-800">{c.phone}</span></div>
                 {c.gstin?.trim() && <div>GSTIN: <span className="font-mono">{c.gstin.trim()}</span></div>}
-                <div>
-                  Location: {[c.city, c.state].filter(Boolean).join(', ') || '-'}
-                  {c.stateCode ? ` (${c.stateCode})` : ''}
-                </div>
+                {c.addressLine1?.trim() && <div>Billing: {c.addressLine1.trim()}</div>}
+                {c.addressLine2?.trim() && <div>Delivery: {c.addressLine2.trim()}</div>}
               </div>
               <div className="flex gap-2 pt-2 border-t border-slate-100">
                 {canEdit && (
@@ -239,7 +224,7 @@ export const CustomersPage: React.FC = () => {
               <th className="px-4 py-3 text-left">Customer Name</th>
               <th className="px-4 py-3 text-left">Phone</th>
               <th className="px-4 py-3 text-left">GSTIN</th>
-              <th className="px-4 py-3 text-left">City / State</th>
+              <th className="px-4 py-3 text-left">Billing Address</th>
               <th className="px-4 py-3 text-center">Status</th>
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
@@ -266,9 +251,8 @@ export const CustomersPage: React.FC = () => {
                   <td className="px-4 py-3 font-semibold text-slate-900">{c.customerName}</td>
                   <td className="px-4 py-3 text-slate-600">{c.phone}</td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-600">{c.gstin || '-'}</td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {[c.city, c.state].filter(Boolean).join(', ') || '-'}
-                    {c.stateCode ? ` (${c.stateCode})` : ''}
+                  <td className="px-4 py-3 text-slate-600 max-w-xs truncate">
+                    {c.addressLine1 || '-'}
                   </td>
                   <td className="px-4 py-3 text-center">
                     <span
@@ -373,64 +357,38 @@ export const CustomersPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">GSTIN</label>
-                  <input
-                    maxLength={15}
-                    value={form.gstin}
-                    onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
-                    placeholder="33AAAAA0000A1Z5"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">State & Code</label>
-                  <ResponsiveSelect
-                    value={form.stateCode}
-                    onChange={(val) => handleStateSelect(val)}
-                    placeholder="-- Select State --"
-                    options={INDIAN_STATE_CODES.map((s) => ({
-                      value: s.code,
-                      label: `${s.code} - ${s.name}`,
-                    }))}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">City</label>
-                  <input
-                    value={form.city}
-                    onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Address Line 1</label>
-                  <input
-                    value={form.addressLine1}
-                    onChange={(e) => setForm({ ...form, addressLine1: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label>
-                  <input
-                    value={form.pincode}
-                    onChange={(e) => setForm({ ...form, pincode: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">GSTIN</label>
+                <input
+                  maxLength={15}
+                  value={form.gstin}
+                  onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
+                  placeholder="33AAAAA0000A1Z5"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Address Line 2</label>
-                <input
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Billing Address</label>
+                <textarea
+                  rows={3}
+                  maxLength={200}
+                  value={form.addressLine1}
+                  onChange={(e) => setForm({ ...form, addressLine1: e.target.value })}
+                  placeholder="Enter billing address"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm resize-y"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Delivery Address</label>
+                <textarea
+                  rows={3}
+                  maxLength={200}
                   value={form.addressLine2}
                   onChange={(e) => setForm({ ...form, addressLine2: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  placeholder="Enter delivery / site address"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm resize-y"
                 />
               </div>
 

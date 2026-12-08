@@ -31,7 +31,6 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
 
     const customerAddress = [
       doc.customer.addressLine1,
-      doc.customer.addressLine2,
       [doc.customer.city, doc.customer.state, doc.customer.pincode].filter(Boolean).join(', '),
     ]
       .filter(Boolean)
@@ -88,8 +87,20 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
               className="h-24 w-24 object-contain border border-slate-200 rounded-lg p-1.5 bg-white shrink-0"
             />
             <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 uppercase">
-                {company?.companyName || 'Isha Shutters'}
+              <h1 className="text-2xl font-extrabold tracking-tight uppercase">
+                {(() => {
+                  const fullName = (company?.companyName || 'Isha Shutters').trim();
+                  const spaceIdx = fullName.indexOf(' ');
+                  if (spaceIdx > 0) {
+                    return (
+                      <>
+                        <span className="text-[#B08831]">{fullName.slice(0, spaceIdx)}</span>{' '}
+                        <span className="text-[#2F281E]">{fullName.slice(spaceIdx + 1)}</span>
+                      </>
+                    );
+                  }
+                  return <span className="text-[#B08831]">{fullName}</span>;
+                })()}
               </h1>
               <p className="text-xs font-semibold tracking-wide text-slate-700 mt-0.5">
                 {company?.tagline || 'ALL TYPE OF ROLLING SHUTTERS & FABRICATOR'}
@@ -110,8 +121,9 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
 
             <div className="text-right shrink-0">
               {company?.phone?.trim() && (
-                <div className="inline-block px-3 py-1 bg-slate-900 text-white text-xs font-bold tracking-wider rounded">
-                  Ph: {company.phone.trim()}
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#B08831]/15 border border-[#B08831] text-sm font-extrabold tracking-wide">
+                  <span className="text-[#B08831]">Ph:</span>
+                  <span className="text-[#2F281E]">{company.phone.trim()}</span>
                 </div>
               )}
               <div className="mt-2 text-lg font-bold text-slate-900">
@@ -149,9 +161,20 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 Bill To
               </div>
               <div className="font-bold text-sm text-slate-900">{doc.customer.customerName}</div>
-              {customerAddress && <div className="text-slate-700 mt-0.5">{customerAddress}</div>}
+              {customerAddress && (
+                <div className="text-slate-700 mt-0.5 whitespace-pre-line">
+                  <span className="font-bold text-slate-900">Billing Address:</span>{' '}
+                  {customerAddress}
+                </div>
+              )}
+              {doc.customer.addressLine2?.trim() && (
+                <div className="text-slate-700 mt-0.5 whitespace-pre-line">
+                  <span className="font-bold text-slate-900">Delivery Address:</span>{' '}
+                  {doc.customer.addressLine2.trim()}
+                </div>
+              )}
               <div className="text-slate-700 mt-1">
-                Phone: {doc.customer.phone}
+                <span className="font-bold text-slate-900">Phone:</span> {doc.customer.phone}
                 {doc.customer.altPhone ? ` / ${doc.customer.altPhone}` : ''}
               </div>
               {doc.customer.gstin?.trim() && (
@@ -165,21 +188,9 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
               {isInvoice ? (
                 <div>
                   <div className="font-bold text-slate-500 uppercase tracking-wider text-[11px]">
-                    Payment Status
+                    Invoice Status
                   </div>
-                  <div className="font-bold text-sm mt-0.5">{inv?.paymentStatus}</div>
-                  {inv && inv.balanceAmount > 0 && (
-                    <>
-                      <div className="text-slate-600 mt-1">
-                        Paid:{' '}
-                        <span className="font-semibold text-emerald-700">{formatINR(inv.paidAmount)}</span>
-                      </div>
-                      <div className="text-slate-600">
-                        Balance:{' '}
-                        <span className="font-semibold text-rose-700">{formatINR(inv.balanceAmount)}</span>
-                      </div>
-                    </>
-                  )}
+                  <div className="font-bold text-sm mt-0.5">{inv?.status}</div>
                 </div>
               ) : (
                 <div>
@@ -197,7 +208,7 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
           <div className="mt-4">
             <table className="w-full border-collapse border border-slate-300 text-xs">
               <thead>
-                <tr className="bg-amber-200 text-slate-900 font-bold">
+                <tr className="bg-[#B08831] text-white font-bold">
                   <th className="border border-slate-300 px-2 py-2 text-center w-10">S.No</th>
                   <th className="border border-slate-300 px-2 py-2 text-left">Material / Description</th>
                   {isInvoice && <th className="border border-slate-300 px-2 py-2 text-center w-16">HSN</th>}
@@ -249,24 +260,14 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 </div>
               </div>
 
-              {defaultBank && (
+              {terms && (
                 <div className="border border-slate-200 rounded-lg p-3">
-                  <div className="font-bold text-slate-600 uppercase text-[10px] mb-1">Bank Details</div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-slate-700">
-                    <span>
-                      Bank: <strong>{defaultBank.bankName}</strong>
-                    </span>
-                    <span>
-                      A/c Name: <strong>{defaultBank.accountName}</strong>
-                    </span>
-                    <span>
-                      A/c No: <strong>{defaultBank.accountNumber}</strong>
-                    </span>
-                    <span>
-                      IFSC: <strong>{defaultBank.ifscCode}</strong>
-                    </span>
-                    {defaultBank.branch && <span className="col-span-2">Branch: {defaultBank.branch}</span>}
+                  <div className="font-bold text-slate-600 uppercase text-[10px] mb-1">
+                    Terms & Conditions
                   </div>
+                  <pre className="whitespace-pre-wrap font-sans text-slate-600 leading-relaxed">
+                    {terms.termsText}
+                  </pre>
                 </div>
               )}
 
@@ -317,33 +318,31 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 <span>Grand Total</span>
                 <span>{formatINR(doc.totalAmount)}</span>
               </div>
-              {isInvoice && inv && inv.balanceAmount > 0 && (
-                <>
-                  <div className="flex justify-between text-emerald-700 pt-1">
-                    <span>Paid Amount</span>
-                    <span className="font-semibold">{formatINR(inv.paidAmount)}</span>
-                  </div>
-                  <div className="flex justify-between text-rose-700 font-bold">
-                    <span>Balance Due</span>
-                    <span>{formatINR(inv.balanceAmount)}</span>
-                  </div>
-                </>
-              )}
             </div>
           </div>
         </div>
 
-        {/* Terms & Signature pinned at bottom of A4 */}
+        {/* Bank Details & Signature pinned at bottom of A4 */}
         <div className="relative z-10 mt-8 pt-4 border-t border-slate-300 grid grid-cols-12 gap-4 items-end text-xs">
           <div className="col-span-8">
-            {terms && (
-              <div>
-                <div className="font-bold text-slate-700 uppercase text-[10px] mb-1">
-                  Terms & Conditions
+            {defaultBank && (
+              <div className="border border-slate-200 rounded-lg p-3 bg-slate-50/75">
+                <div className="font-bold text-slate-700 uppercase text-[10px] mb-1">Bank Details</div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-slate-700">
+                  <span>
+                    Bank: <strong>{defaultBank.bankName}</strong>
+                  </span>
+                  <span>
+                    A/c Name: <strong>{defaultBank.accountName}</strong>
+                  </span>
+                  <span>
+                    A/c No: <strong>{defaultBank.accountNumber}</strong>
+                  </span>
+                  <span>
+                    IFSC: <strong>{defaultBank.ifscCode}</strong>
+                  </span>
+                  {defaultBank.branch && <span className="col-span-2">Branch: {defaultBank.branch}</span>}
                 </div>
-                <pre className="whitespace-pre-wrap font-sans text-slate-600 leading-relaxed">
-                  {terms.termsText}
-                </pre>
               </div>
             )}
           </div>

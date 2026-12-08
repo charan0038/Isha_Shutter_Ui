@@ -3,7 +3,6 @@ import {
   Ban,
   Download,
   Edit2,
-  IndianRupee,
   Loader2,
   Plus,
   Printer,
@@ -29,7 +28,7 @@ import { PrintDocumentModal } from '../components/PrintDocumentModal';
 import { HiddenPdfSheet } from '../components/DocumentSheet';
 import { ResponsiveSelect } from '../components/ResponsiveSelect';
 
-const PAYMENT_FILTERS = ['ALL', 'UNPAID', 'PARTIAL', 'PAID'];
+const STATUS_FILTERS = ['ALL', 'ACTIVE', 'CANCELLED'];
 
 export const InvoicesPage: React.FC = () => {
   const { hasPrivilege } = useAuth();
@@ -45,7 +44,7 @@ export const InvoicesPage: React.FC = () => {
   const [terms, setTerms] = useState<TermsTemplate | null>(null);
 
   const [search, setSearch] = useState('');
-  const [payFilter, setPayFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -62,28 +61,17 @@ export const InvoicesPage: React.FC = () => {
   const [formErr, setFormErr] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Payment Modal
-  const [payInv, setPayInv] = useState<InvoiceDetail | null>(null);
-  const [payDate, setPayDate] = useState(todayISO());
-  const [payAmount, setPayAmount] = useState('');
-  const [payMode, setPayMode] = useState('UPI');
-  const [payType, setPayType] = useState('ADVANCE');
-  const [payRef, setPayRef] = useState('');
-  const [payRemarks, setPayRemarks] = useState('');
-  const [payErr, setPayErr] = useState('');
-  const [paySaving, setPaySaving] = useState(false);
-
   // Print & PDF Modal
   const [printDoc, setPrintDoc] = useState<InvoiceDetail | null>(null);
   const [pdfDoc, setPdfDoc] = useState<InvoiceDetail | null>(null);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
-  const loadList = async (s = search, pf = payFilter) => {
+  const loadList = async (s = search, st = statusFilter) => {
     setLoading(true);
     setError('');
     try {
       const { data } = await api.get<InvoiceList[]>('/invoices', {
-        params: { search: s || undefined, paymentStatus: pf },
+        params: { search: s || undefined, status: st },
       });
       setInvoices(data);
     } catch (err) {
@@ -214,67 +202,6 @@ export const InvoicesPage: React.FC = () => {
     }
   };
 
-  const openPayments = async (id: number) => {
-    try {
-      const { data } = await api.get<InvoiceDetail>(`/invoices/${id}`);
-      setPayInv(data);
-      setPayDate(todayISO());
-      const defaultAmt =
-        data.paidAmount === 0
-          ? Math.round(data.totalAmount * 0.8 * 100) / 100
-          : data.balanceAmount;
-      setPayAmount(defaultAmt > 0 ? String(defaultAmt) : '');
-      setPayType(data.paidAmount === 0 ? 'ADVANCE' : 'BALANCE');
-      setPayMode('UPI');
-      setPayRef('');
-      setPayRemarks('');
-      setPayErr('');
-    } catch (err) {
-      alert(getApiError(err, 'Failed to load invoice payments'));
-    }
-  };
-
-  const handleAddPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!payInv) return;
-    setPayErr('');
-    setPaySaving(true);
-    try {
-      const { data } = await api.post<InvoiceDetail>(`/invoices/${payInv.invoiceId}/payments`, {
-        paymentDate: payDate,
-        amount: Number(payAmount),
-        paymentMode: payMode,
-        referenceNo: payRef || null,
-        paymentType: payType,
-        remarks: payRemarks || null,
-      });
-      setPayInv(data);
-      setPayAmount(data.balanceAmount > 0 ? String(data.balanceAmount) : '');
-      setPayType('BALANCE');
-      setPayRef('');
-      setPayRemarks('');
-      await loadList();
-      void showSuccessAlert('Payment Recorded!', 'Payment entry saved successfully.');
-    } catch (err) {
-      setPayErr(getApiError(err, 'Failed to record payment'));
-    } finally {
-      setPaySaving(false);
-    }
-  };
-
-  const handleDeletePayment = async (paymentId: number) => {
-    if (!payInv || !confirm('Remove this payment entry?')) return;
-    try {
-      const { data } = await api.delete<InvoiceDetail>(
-        `/invoices/${payInv.invoiceId}/payments/${paymentId}`
-      );
-      setPayInv(data);
-      await loadList();
-    } catch (err) {
-      alert(getApiError(err, 'Failed to delete payment'));
-    }
-  };
-
   const handleCancel = async (inv: InvoiceList) => {
     if (!confirm(`Cancel invoice ${inv.invoiceNo}?`)) return;
     try {
@@ -328,8 +255,8 @@ export const InvoicesPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Invoices & Payments</h1>
-          <p className="text-sm text-slate-500">GST invoicing with 80% advance & 20% balance payment tracking</p>
+          <h1 className="text-2xl font-bold text-slate-900">Invoices</h1>
+          <p className="text-sm text-slate-500">Create, manage, print & download GST invoices</p>
         </div>
         {canAdd && (
           <button
@@ -344,20 +271,20 @@ export const InvoicesPage: React.FC = () => {
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
         <div className="flex flex-wrap gap-1.5">
-          {PAYMENT_FILTERS.map((pf) => (
+          {STATUS_FILTERS.map((st) => (
             <button
-              key={pf}
+              key={st}
               onClick={() => {
-                setPayFilter(pf);
-                loadList(search, pf);
+                setStatusFilter(st);
+                loadList(search, st);
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                payFilter === pf
+                statusFilter === st
                   ? 'bg-slate-900 text-white border-slate-900'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              {pf}
+              {st}
             </button>
           ))}
         </div>
@@ -365,7 +292,7 @@ export const InvoicesPage: React.FC = () => {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            loadList(search, payFilter);
+            loadList(search, statusFilter);
           }}
           className="flex gap-2 w-full md:w-auto"
         >
@@ -411,34 +338,18 @@ export const InvoicesPage: React.FC = () => {
                     {inv.quotNo ? ` • From ${inv.quotNo}` : ''}
                   </div>
                 </div>
-                {inv.status === 'CANCELLED' ? (
-                  <StatusBadge value="CANCELLED" />
-                ) : (
-                  <StatusBadge value={inv.paymentStatus} />
-                )}
+                <StatusBadge value={inv.status} />
               </div>
 
-              <div>
-                <div className="font-semibold text-sm text-slate-900">{inv.customerName}</div>
-                <div className="text-xs text-slate-500">{inv.customerPhone}</div>
+              <div className="flex items-center justify-between text-sm">
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-900 truncate">{inv.customerName}</div>
+                  <div className="text-xs text-slate-500">{inv.customerPhone} • {inv.itemCount} items</div>
+                </div>
+                <div className="text-base font-bold text-slate-900 shrink-0">{formatINR(inv.totalAmount)}</div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 bg-slate-50 rounded-lg p-2.5 text-center text-xs">
-                <div>
-                  <div className="text-slate-500">Total</div>
-                  <div className="font-bold text-slate-900">{formatINR(inv.totalAmount)}</div>
-                </div>
-                <div>
-                  <div className="text-emerald-700">Paid</div>
-                  <div className="font-bold text-emerald-700">{formatINR(inv.paidAmount)}</div>
-                </div>
-                <div>
-                  <div className="text-rose-700">Balance</div>
-                  <div className="font-bold text-rose-700">{formatINR(inv.balanceAmount)}</div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                 {canPrint && (
                   <>
                     <button
@@ -460,14 +371,6 @@ export const InvoicesPage: React.FC = () => {
                       PDF
                     </button>
                   </>
-                )}
-                {inv.status === 'ACTIVE' && (
-                  <button
-                    onClick={() => openPayments(inv.invoiceId)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700"
-                  >
-                    <IndianRupee className="w-3.5 h-3.5" /> Pay
-                  </button>
                 )}
                 {canEdit && inv.status === 'ACTIVE' && (
                   <button
@@ -507,9 +410,8 @@ export const InvoicesPage: React.FC = () => {
               <th className="px-4 py-3 text-left">Invoice No</th>
               <th className="px-4 py-3 text-left">Date</th>
               <th className="px-4 py-3 text-left">Customer</th>
+              <th className="px-4 py-3 text-center">Items</th>
               <th className="px-4 py-3 text-right">Total</th>
-              <th className="px-4 py-3 text-right">Paid</th>
-              <th className="px-4 py-3 text-right">Balance</th>
               <th className="px-4 py-3 text-center">Status</th>
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
@@ -517,13 +419,13 @@ export const InvoicesPage: React.FC = () => {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
                   Loading...
                 </td>
               </tr>
             ) : invoices.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
                   No invoices found.
                 </td>
               </tr>
@@ -546,21 +448,12 @@ export const InvoicesPage: React.FC = () => {
                     <div className="font-semibold text-slate-900">{inv.customerName}</div>
                     <div className="text-xs text-slate-500">{inv.customerPhone}</div>
                   </td>
+                  <td className="px-4 py-3 text-center text-slate-600">{inv.itemCount}</td>
                   <td className="px-4 py-3 text-right font-bold text-slate-900 whitespace-nowrap">
                     {formatINR(inv.totalAmount)}
                   </td>
-                  <td className="px-4 py-3 text-right font-semibold text-emerald-700 whitespace-nowrap">
-                    {formatINR(inv.paidAmount)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-semibold text-rose-700 whitespace-nowrap">
-                    {formatINR(inv.balanceAmount)}
-                  </td>
-                  <td className="px-4 py-3 text-center space-y-1">
-                    {inv.status === 'CANCELLED' ? (
-                      <StatusBadge value="CANCELLED" />
-                    ) : (
-                      <StatusBadge value={inv.paymentStatus} />
-                    )}
+                  <td className="px-4 py-3 text-center">
+                    <StatusBadge value={inv.status} />
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap space-x-1">
                     {canPrint && (
@@ -585,15 +478,6 @@ export const InvoicesPage: React.FC = () => {
                           )}
                         </button>
                       </>
-                    )}
-                    {inv.status === 'ACTIVE' && (
-                      <button
-                        onClick={() => openPayments(inv.invoiceId)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                        title="Payments"
-                      >
-                        <IndianRupee className="w-3.5 h-3.5" /> Pay
-                      </button>
                     )}
                     {canEdit && inv.status === 'ACTIVE' && (
                       <button
@@ -729,266 +613,6 @@ export const InvoicesPage: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Payments Modal */}
-      {payInv && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-auto my-2 sm:my-8 p-3.5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  Payments — {payInv.invoiceNo}
-                </h3>
-                <p className="text-xs text-slate-500">{payInv.customer.customerName}</p>
-              </div>
-              <button onClick={() => setPayInv(null)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
-                <div className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase">Invoice Total</div>
-                <div className="text-sm sm:text-base font-bold text-slate-900 mt-1 truncate">{formatINR(payInv.totalAmount)}</div>
-              </div>
-              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
-                <div className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 uppercase">Paid</div>
-                <div className="text-sm sm:text-base font-bold text-emerald-800 mt-1 truncate">{formatINR(payInv.paidAmount)}</div>
-              </div>
-              <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
-                <div className="text-[10px] sm:text-[11px] font-semibold text-rose-700 uppercase">Balance Due</div>
-                <div className="text-sm sm:text-base font-bold text-rose-800 mt-1 truncate">{formatINR(payInv.balanceAmount)}</div>
-              </div>
-            </div>
-
-            {/* Record Payment Form */}
-            {canEdit && payInv.balanceAmount > 0 && (
-              <form onSubmit={handleAddPayment} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-sm font-bold text-slate-800">Record Payment</h4>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPayType('ADVANCE');
-                        setPayAmount(String(Math.round(payInv.totalAmount * 0.8 * 100) / 100));
-                      }}
-                      className="px-2.5 py-1 text-xs font-semibold rounded bg-sky-100 text-sky-800 hover:bg-sky-200"
-                    >
-                      80% Advance
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPayType(payInv.paidAmount === 0 ? 'FULL' : 'BALANCE');
-                        setPayAmount(String(payInv.balanceAmount));
-                      }}
-                      className="px-2.5 py-1 text-xs font-semibold rounded bg-teal-100 text-teal-800 hover:bg-teal-200"
-                    >
-                      {payInv.paidAmount === 0 ? 'Full Payment' : 'Full Balance'}
-                    </button>
-                  </div>
-                </div>
-
-                {payErr && <div className="p-2.5 rounded bg-rose-50 text-rose-700 text-xs">{payErr}</div>}
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
-                    <input
-                      type="date"
-                      required
-                      value={payDate}
-                      onChange={(e) => setPayDate(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Amount *</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      max={payInv.balanceAmount}
-                      required
-                      value={payAmount}
-                      onChange={(e) => setPayAmount(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Type *</label>
-                    <ResponsiveSelect
-                      required
-                      value={payType}
-                      onChange={(val) => {
-                        setPayType(val);
-                        if (val === 'FULL' || val === 'BALANCE') {
-                          setPayAmount(String(payInv.balanceAmount));
-                        } else if (val === 'ADVANCE') {
-                          setPayAmount(
-                            String(Math.min(payInv.balanceAmount, Math.round(payInv.totalAmount * 0.8 * 100) / 100))
-                          );
-                        }
-                      }}
-                      className="px-2.5 py-1.5"
-                      options={[
-                        { value: 'ADVANCE', label: 'ADVANCE' },
-                        { value: 'BALANCE', label: 'BALANCE' },
-                        { value: 'FULL', label: 'FULL PAYMENT' },
-                      ]}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Mode *</label>
-                    <ResponsiveSelect
-                      required
-                      value={payMode}
-                      onChange={(val) => setPayMode(val)}
-                      className="px-2.5 py-1.5"
-                      options={[
-                        { value: 'UPI', label: 'UPI' },
-                        { value: 'CASH', label: 'CASH' },
-                        { value: 'BANK', label: 'BANK' },
-                        { value: 'CHEQUE', label: 'CHEQUE' },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Reference / UTR / Cheque No</label>
-                    <input
-                      value={payRef}
-                      onChange={(e) => setPayRef(e.target.value)}
-                      placeholder="Txn / Cheque number"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Remarks</label>
-                    <input
-                      value={payRemarks}
-                      onChange={(e) => setPayRemarks(e.target.value)}
-                      placeholder="Optional note"
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={paySaving}
-                    className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60"
-                  >
-                    {paySaving ? 'Recording...' : 'Add Payment'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Payment History */}
-            <div>
-              <h4 className="text-sm font-bold text-slate-800 mb-2">Payment History</h4>
-              {payInv.payments.length === 0 ? (
-                <div className="text-sm text-slate-500 text-center py-4 border border-dashed border-slate-200 rounded-lg">
-                  No payments recorded yet.
-                </div>
-              ) : (
-                <>
-                  {/* Mobile Cards */}
-                  <div className="sm:hidden space-y-2.5">
-                    {payInv.payments.map((p) => (
-                      <div
-                        key={p.paymentId}
-                        className="border border-slate-200 rounded-lg p-3 bg-white flex flex-col gap-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-slate-500">
-                            {formatDate(p.paymentDate)}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-emerald-700">
-                              {formatINR(p.amount)}
-                            </span>
-                            {canEdit && (
-                              <button
-                                onClick={() => handleDeletePayment(p.paymentId)}
-                                className="p-1 text-rose-500 hover:text-rose-700"
-                                title="Remove payment"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div className="flex items-center gap-1.5">
-                            <StatusBadge value={p.paymentType} />
-                            <span className="font-semibold text-slate-700">{p.paymentMode}</span>
-                          </div>
-                          {(p.referenceNo || p.remarks) && (
-                            <span className="text-slate-500 truncate max-w-full">
-                              {p.referenceNo || '-'}
-                              {p.remarks ? ` (${p.remarks})` : ''}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Desktop Table */}
-                  <div className="hidden sm:block border border-slate-200 rounded-lg overflow-x-auto">
-                    <table className="min-w-full divide-y divide-slate-200 text-xs">
-                      <thead className="bg-slate-50 text-slate-600 uppercase">
-                        <tr>
-                          <th className="px-3 py-2 text-left">Date</th>
-                          <th className="px-3 py-2 text-left">Type / Mode</th>
-                          <th className="px-3 py-2 text-left">Ref / Remarks</th>
-                          <th className="px-3 py-2 text-right">Amount</th>
-                          {canEdit && <th className="px-3 py-2 w-10" />}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {payInv.payments.map((p) => (
-                          <tr key={p.paymentId}>
-                            <td className="px-3 py-2 whitespace-nowrap">{formatDate(p.paymentDate)}</td>
-                            <td className="px-3 py-2 space-x-1">
-                              <StatusBadge value={p.paymentType} />
-                              <span className="font-semibold text-slate-700">{p.paymentMode}</span>
-                            </td>
-                            <td className="px-3 py-2 text-slate-600">
-                              {p.referenceNo || '-'}
-                              {p.remarks ? ` (${p.remarks})` : ''}
-                            </td>
-                            <td className="px-3 py-2 text-right font-bold text-emerald-700 whitespace-nowrap">
-                              {formatINR(p.amount)}
-                            </td>
-                            {canEdit && (
-                              <td className="px-3 py-2 text-right">
-                                <button
-                                  onClick={() => handleDeletePayment(p.paymentId)}
-                                  className="p-1 text-rose-500 hover:text-rose-700"
-                                  title="Remove payment"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </div>
           </div>
         </div>
       )}
