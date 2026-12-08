@@ -1,5 +1,6 @@
 import React, { forwardRef, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { Globe, Mail } from 'lucide-react';
 import type { CompanyProfile, InvoiceDetail, QuotationDetail, TermsTemplate } from '../types';
 import { formatDate, formatINR, numberToIndianWords } from '../utils/format';
 import { resolveApiAssetUrl } from '../api/client';
@@ -87,7 +88,7 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
               className="h-24 w-24 object-contain shrink-0"
             />
             <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
-              <h1 className="text-2xl font-extrabold tracking-tight uppercase">
+              <h1 className="text-3xl font-extrabold tracking-tight uppercase leading-tight">
                 {(() => {
                   const fullName = (company?.companyName || 'Isha Shutters').trim();
                   const spaceIdx = fullName.indexOf(' ');
@@ -106,15 +107,17 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 {company?.tagline || 'ALL TYPE OF ROLLING SHUTTERS & FABRICATOR'}
               </p>
               <p className="text-xs text-slate-600 mt-1 max-w-md mx-auto">{companyAddress}</p>
-              <div className="text-xs mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-0.5">
+              <div className="text-xs mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5">
                 {company?.website?.trim() && (
-                  <span className="font-semibold text-[#2F281E]">
-                    <span className="font-bold text-[#B08831]">Website:</span> {company.website.trim()}
+                  <span className="inline-flex items-center gap-1 font-bold text-[#B08831]">
+                    <Globe className="w-3.5 h-3.5 shrink-0" />
+                    <span>{company.website.trim()}</span>
                   </span>
                 )}
                 {company?.email?.trim() && (
-                  <span className="font-semibold text-[#2F281E]">
-                    <span className="font-bold text-[#B08831]">Email:</span> {company.email.trim()}
+                  <span className="inline-flex items-center gap-1 font-bold text-[#B08831]">
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                    <span>{company.email.trim()}</span>
                   </span>
                 )}
                 {company?.gstin?.trim() && (
