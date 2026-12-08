@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRightLeft,
+  Download,
   Edit2,
+  Loader2,
   Plus,
   Printer,
   Search,
@@ -19,10 +21,11 @@ import type {
 } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { addDaysISO, formatDate, formatINR, todayISO } from '../utils/format';
-import { showSuccessAlert } from '../utils/alert';
+import { showErrorAlert, showSuccessAlert } from '../utils/alert';
 import { StatusBadge } from '../components/StatusBadge';
 import { EditableLineItem, LineItemsEditor } from '../components/LineItemsEditor';
 import { PrintDocumentModal } from '../components/PrintDocumentModal';
+import { HiddenPdfSheet } from '../components/DocumentSheet';
 import { ResponsiveSelect } from '../components/ResponsiveSelect';
 
 const STATUS_FILTERS = ['ALL', 'DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'INVOICED'];
@@ -60,8 +63,10 @@ export const QuotationsPage: React.FC = () => {
   const [formErr, setFormErr] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Print modal
+  // Print & PDF modal
   const [printDoc, setPrintDoc] = useState<QuotationDetail | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<QuotationDetail | null>(null);
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
   const loadList = async (s = search, st = statusFilter) => {
     setLoading(true);
@@ -237,6 +242,19 @@ export const QuotationsPage: React.FC = () => {
     }
   };
 
+  const handleDownloadPdf = async (id: number) => {
+    if (downloadingId !== null) return;
+    setDownloadingId(id);
+    try {
+      await api.post(`/quotations/${id}/log-print`);
+      const { data } = await api.get<QuotationDetail>(`/quotations/${id}`);
+      setPdfDoc(data);
+    } catch (err) {
+      setDownloadingId(null);
+      void showErrorAlert('Download Failed', getApiError(err, 'Failed to download quotation PDF'));
+    }
+  };
+
   const selectedCustomer = customers.find((c) => c.customerId === Number(customerId));
   const isInterState = Boolean(
     company?.stateCode &&
@@ -344,12 +362,26 @@ export const QuotationsPage: React.FC = () => {
 
               <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                 {canPrint && (
-                  <button
-                    onClick={() => handleOpenPrint(q.quotationId)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700"
-                  >
-                    <Printer className="w-3.5 h-3.5" /> Print
-                  </button>
+                  <>
+                    <button
+                      onClick={() => handleOpenPrint(q.quotationId)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700"
+                    >
+                      <Printer className="w-3.5 h-3.5" /> Print
+                    </button>
+                    <button
+                      disabled={downloadingId === q.quotationId}
+                      onClick={() => handleDownloadPdf(q.quotationId)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 disabled:opacity-60"
+                    >
+                      {downloadingId === q.quotationId ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" />
+                      )}
+                      PDF
+                    </button>
+                  </>
                 )}
                 {canEdit && q.status !== 'INVOICED' && (
                   <button
@@ -439,13 +471,27 @@ export const QuotationsPage: React.FC = () => {
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap space-x-1">
                     {canPrint && (
-                      <button
-                        onClick={() => handleOpenPrint(q.quotationId)}
-                        className="p-1.5 text-slate-700 hover:bg-slate-100 rounded-md"
-                        title="Print / Preview"
-                      >
-                        <Printer className="w-4 h-4" />
-                      </button>
+                      <>
+                        <button
+                          onClick={() => handleOpenPrint(q.quotationId)}
+                          className="p-1.5 text-slate-700 hover:bg-slate-100 rounded-md"
+                          title="Print / Preview"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </button>
+                        <button
+                          disabled={downloadingId === q.quotationId}
+                          onClick={() => handleDownloadPdf(q.quotationId)}
+                          className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded-md disabled:opacity-50"
+                          title="Download PDF"
+                        >
+                          {downloadingId === q.quotationId ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Download className="w-4 h-4" />
+                          )}
+                        </button>
+                      </>
                     )}
                     {canEdit && q.status !== 'INVOICED' && (
                       <button
@@ -622,6 +668,20 @@ export const QuotationsPage: React.FC = () => {
           }}
         />
       )}
+
+      <HiddenPdfSheet
+        type="QUOTATION"
+        document={pdfDoc}
+        company={company}
+        terms={terms}
+        onDone={() => {
+          setPdfDoc(null);
+          setDownloadingId(null);
+        }}
+        onError={() => {
+          void showErrorAlert('Download Failed', 'Unable to generate quotation PDF.');
+        }}
+      />
     </div>
   );
 };
