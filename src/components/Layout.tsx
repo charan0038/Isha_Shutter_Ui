@@ -16,7 +16,9 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import type { UserMenuPrivilege } from '../types';
 import api, { getApiError } from '../api/client';
+import { showSuccessAlert } from '../utils/alert';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard,
@@ -29,6 +31,8 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   ShieldCheck,
   History,
 };
+
+const MOBILE_BOTTOM_CODES = ['DASHBOARD', 'QUOTATIONS', 'INVOICES', 'CUSTOMERS'];
 
 export const Layout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -54,16 +58,18 @@ export const Layout: React.FC = () => {
       setPwdMsg('Password updated successfully.');
       setCurrentPassword('');
       setNewPassword('');
-      setTimeout(() => {
-        setPwdOpen(false);
-        setPwdMsg('');
-      }, 1200);
+      setPwdOpen(false);
+      setPwdMsg('');
+      void showSuccessAlert('Saved!', 'Password updated successfully.');
     } catch (err) {
       setPwdErr(getApiError(err, 'Failed to update password'));
     }
   };
 
   const menus = user?.menus ?? [];
+  const mobileBottomMenus = MOBILE_BOTTOM_CODES.map((code) =>
+    menus.find((m) => m.menuCode === code)
+  ).filter((m): m is UserMenuPrivilege => Boolean(m));
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-slate-900 text-slate-100">
@@ -157,11 +163,11 @@ export const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 py-2.5 flex items-center justify-between no-print">
+        <header className="lg:hidden sticky top-0 z-30 bg-gradient-to-r from-slate-900 via-blue-900 to-slate-900 border-b border-slate-800/80 shadow-md px-3 py-2.5 flex items-center justify-between no-print">
           <button
             onClick={() => setMobileOpen(true)}
             aria-label="Open menu"
-            className="p-2 rounded-lg text-slate-700 hover:bg-slate-100 active:bg-slate-200"
+            className="p-2 rounded-lg text-slate-100 hover:bg-white/10 active:bg-white/20 transition-colors"
           >
             <MenuIcon className="w-5 h-5" />
           </button>
@@ -169,19 +175,63 @@ export const Layout: React.FC = () => {
             <img
               src="/logo.jpg"
               alt="Isha Shutters"
-              className="w-7 h-7 rounded object-contain bg-white border border-slate-200 p-0.5"
+              className="w-7 h-7 rounded object-contain bg-white p-0.5 shadow-sm"
             />
-            <span className="font-bold text-sm text-slate-900 tracking-wide">ISHA SHUTTERS</span>
+            <span className="font-bold text-sm text-white tracking-wide">ISHA SHUTTERS</span>
           </div>
-          <div className="text-xs font-medium text-slate-500 truncate max-w-[80px] text-right">
+          <div className="text-xs font-medium text-blue-200 truncate max-w-[80px] text-right">
             {user?.userName}
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-7xl w-full mx-auto">
           <Outlet />
         </main>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      {mobileBottomMenus.length > 0 && (
+        <nav
+          aria-label="Mobile navigation"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-gradient-to-r from-slate-900 via-blue-900 to-slate-900 border-t border-slate-800/80 shadow-[0_-4px_16px_-4px_rgba(15,23,42,0.35)] no-print pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-flow-col auto-cols-fr max-w-lg mx-auto">
+            {mobileBottomMenus.map((m) => {
+              const Icon = (m.iconName && ICON_MAP[m.iconName]) || LayoutDashboard;
+              return (
+                <NavLink
+                  key={m.menuId}
+                  to={m.routePath || '/'}
+                  end={m.routePath === '/'}
+                  className={({ isActive }) =>
+                    `group relative flex flex-col items-center justify-center gap-0.5 py-2 px-1 text-[11px] font-medium transition-all duration-200 active:scale-90 ${
+                      isActive ? 'text-white font-semibold' : 'text-slate-300 hover:text-white'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span className="absolute top-0 w-9 h-0.5 rounded-full bg-gradient-to-r from-sky-400 via-blue-400 to-amber-400 animate-nav-indicator" />
+                      )}
+                      <span
+                        className={`p-1.5 rounded-xl transition-all duration-300 ${
+                          isActive
+                            ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white ring-2 ring-blue-300/40 animate-nav-pop'
+                            : 'group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:bg-white/10'
+                        }`}
+                      >
+                        <Icon className="w-5 h-5" />
+                      </span>
+                      <span className="truncate max-w-full transition-transform duration-200">{m.menuName}</span>
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {/* Change Password Modal */}
       {pwdOpen && (

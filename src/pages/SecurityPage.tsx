@@ -4,6 +4,8 @@ import api, { getApiError } from '../api/client';
 import type { Role, RolePrivilegeItem, SecurityUser } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { formatDate } from '../utils/format';
+import { showErrorAlert, showSuccessAlert } from '../utils/alert';
+import { ResponsiveSelect } from '../components/ResponsiveSelect';
 
 export const SecurityPage: React.FC = () => {
   const { hasPrivilege, refreshUser } = useAuth();
@@ -82,6 +84,7 @@ export const SecurityPage: React.FC = () => {
       }
       setUserModal(false);
       await loadAll();
+      void showSuccessAlert('Saved!', editUserId ? 'User updated successfully.' : 'User created successfully.');
     } catch (err) {
       setUserErr(getApiError(err, 'Failed to save user'));
     }
@@ -105,6 +108,7 @@ export const SecurityPage: React.FC = () => {
       else await api.post('/security/roles', roleForm);
       setRoleModal(false);
       await loadAll();
+      void showSuccessAlert('Saved!', editRoleId ? 'Role updated successfully.' : 'Role created successfully.');
     } catch (err) {
       setRoleErr(getApiError(err, 'Failed to save role'));
     }
@@ -145,8 +149,9 @@ export const SecurityPage: React.FC = () => {
       });
       setPrivMsg('Role privileges saved successfully.');
       await refreshUser();
+      void showSuccessAlert('Saved!', 'Role privileges saved successfully.');
     } catch (err) {
-      alert(getApiError(err, 'Failed to save privileges'));
+      void showErrorAlert('Save Failed', getApiError(err, 'Failed to save privileges'));
     }
   };
 
@@ -400,22 +405,22 @@ export const SecurityPage: React.FC = () => {
       {tab === 'privileges' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <label className="text-sm font-semibold text-slate-700">Select Role:</label>
-              <select
-                value={selectedRoleId}
-                onChange={(e) => {
-                  setSelectedRoleId(Number(e.target.value));
-                  setPrivMsg('');
-                }}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white font-semibold"
-              >
-                {roles.map((r) => (
-                  <option key={r.roleId} value={r.roleId}>
-                    {r.roleName}
-                  </option>
-                ))}
-              </select>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
+              <label className="text-sm font-semibold text-slate-700 shrink-0">Select Role:</label>
+              <div className="w-full sm:w-56 min-w-0">
+                <ResponsiveSelect
+                  value={String(selectedRoleId)}
+                  onChange={(val) => {
+                    setSelectedRoleId(Number(val));
+                    setPrivMsg('');
+                  }}
+                  className="font-semibold"
+                  options={roles.map((r) => ({
+                    value: String(r.roleId),
+                    label: r.roleName,
+                  }))}
+                />
+              </div>
             </div>
             {canEdit && (
               <button

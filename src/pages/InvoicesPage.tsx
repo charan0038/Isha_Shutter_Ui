@@ -20,9 +20,11 @@ import type {
 } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { addDaysISO, formatDate, formatINR, todayISO } from '../utils/format';
+import { showSuccessAlert } from '../utils/alert';
 import { StatusBadge } from '../components/StatusBadge';
 import { EditableLineItem, LineItemsEditor } from '../components/LineItemsEditor';
 import { PrintDocumentModal } from '../components/PrintDocumentModal';
+import { ResponsiveSelect } from '../components/ResponsiveSelect';
 
 const PAYMENT_FILTERS = ['ALL', 'UNPAID', 'PARTIAL', 'PAID'];
 
@@ -173,7 +175,7 @@ export const InvoicesPage: React.FC = () => {
     setSaving(true);
     try {
       const payload = {
-        invoiceNo: editingId ? invoiceNo : invoiceNo || null,
+        invoiceNo: editingId ? invoiceNo : null,
         invoiceDate,
         dueDate: dueDate || null,
         quotationId: null,
@@ -199,6 +201,7 @@ export const InvoicesPage: React.FC = () => {
       }
       setModalOpen(false);
       await loadList();
+      void showSuccessAlert('Saved!', editingId ? 'Invoice updated successfully.' : 'Invoice created successfully.');
     } catch (err) {
       setFormErr(getApiError(err, 'Failed to save invoice'));
     } finally {
@@ -246,6 +249,7 @@ export const InvoicesPage: React.FC = () => {
       setPayRef('');
       setPayRemarks('');
       await loadList();
+      void showSuccessAlert('Payment Recorded!', 'Payment entry saved successfully.');
     } catch (err) {
       setPayErr(getApiError(err, 'Failed to record payment'));
     } finally {
@@ -306,7 +310,7 @@ export const InvoicesPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Tax Invoices & Payments</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Invoices & Payments</h1>
           <p className="text-sm text-slate-500">GST invoicing with 80% advance & 20% balance payment tracking</p>
         </div>
         {canAdd && (
@@ -582,13 +586,13 @@ export const InvoicesPage: React.FC = () => {
 
       {/* Create / Edit Invoice Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 overflow-y-auto p-2 sm:p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-5xl mx-auto my-2 sm:my-6 p-4 sm:p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-              <h3 className="text-lg font-bold text-slate-900">
-                {editingId ? `Edit Invoice — ${invoiceNo}` : 'Create Tax Invoice'}
+        <div className="fixed inset-0 z-50 bg-slate-900/50 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-5xl mx-auto my-2 sm:my-6 p-3.5 sm:p-6">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                {editingId ? `Edit Invoice — ${invoiceNo}` : 'Create Invoice'}
               </h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600 shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -597,49 +601,46 @@ export const InvoicesPage: React.FC = () => {
               {formErr && <div className="p-3 rounded-lg bg-rose-50 text-rose-700 text-sm">{formErr}</div>}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Invoice No</label>
                   <input
                     value={invoiceNo}
-                    onChange={(e) => setInvoiceNo(e.target.value)}
-                    disabled={!!editingId}
+                    readOnly
+                    disabled
                     placeholder="Auto (INV-...)"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50 font-semibold"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-100 text-slate-600 font-semibold cursor-not-allowed"
                   />
                 </div>
-                <div className="lg:col-span-2">
+                <div className="min-w-0 lg:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Customer *</label>
-                  <select
+                  <ResponsiveSelect
                     required
-                    value={customerId}
-                    onChange={(e) => setCustomerId(e.target.value ? Number(e.target.value) : '')}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                  >
-                    <option value="">-- Select Customer --</option>
-                    {customers.map((c) => (
-                      <option key={c.customerId} value={c.customerId}>
-                        {c.customerName} ({c.phone})
-                      </option>
-                    ))}
-                  </select>
+                    value={customerId === '' ? '' : String(customerId)}
+                    onChange={(val) => setCustomerId(val ? Number(val) : '')}
+                    placeholder="-- Select Customer --"
+                    options={customers.map((c) => ({
+                      value: String(c.customerId),
+                      label: `${c.customerName} (${c.phone})`,
+                    }))}
+                  />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Invoice Date *</label>
                   <input
                     type="date"
                     required
                     value={invoiceDate}
                     onChange={(e) => setInvoiceDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Due Date</label>
                   <input
                     type="date"
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
               </div>
@@ -688,8 +689,8 @@ export const InvoicesPage: React.FC = () => {
 
       {/* Payments Modal */}
       {payInv && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 overflow-y-auto p-2 sm:p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-2xl mx-auto my-2 sm:my-8 p-4 sm:p-6 space-y-5">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-auto my-2 sm:my-8 p-3.5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
@@ -702,18 +703,18 @@ export const InvoicesPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                <div className="text-[11px] font-semibold text-slate-500 uppercase">Invoice Total</div>
-                <div className="text-base font-bold text-slate-900 mt-0.5">{formatINR(payInv.totalAmount)}</div>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                <div className="text-[10px] sm:text-[11px] font-semibold text-slate-500 uppercase">Invoice Total</div>
+                <div className="text-sm sm:text-base font-bold text-slate-900 mt-1 truncate">{formatINR(payInv.totalAmount)}</div>
               </div>
-              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
-                <div className="text-[11px] font-semibold text-emerald-700 uppercase">Paid</div>
-                <div className="text-base font-bold text-emerald-800 mt-0.5">{formatINR(payInv.paidAmount)}</div>
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                <div className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 uppercase">Paid</div>
+                <div className="text-sm sm:text-base font-bold text-emerald-800 mt-1 truncate">{formatINR(payInv.paidAmount)}</div>
               </div>
-              <div className="bg-rose-50 border border-rose-200 rounded-lg p-3">
-                <div className="text-[11px] font-semibold text-rose-700 uppercase">Balance Due</div>
-                <div className="text-base font-bold text-rose-800 mt-0.5">{formatINR(payInv.balanceAmount)}</div>
+              <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 sm:p-3 flex flex-col justify-between min-w-0">
+                <div className="text-[10px] sm:text-[11px] font-semibold text-rose-700 uppercase">Balance Due</div>
+                <div className="text-sm sm:text-base font-bold text-rose-800 mt-1 truncate">{formatINR(payInv.balanceAmount)}</div>
               </div>
             </div>
 
@@ -736,12 +737,12 @@ export const InvoicesPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        setPayType('BALANCE');
+                        setPayType(payInv.paidAmount === 0 ? 'FULL' : 'BALANCE');
                         setPayAmount(String(payInv.balanceAmount));
                       }}
                       className="px-2.5 py-1 text-xs font-semibold rounded bg-teal-100 text-teal-800 hover:bg-teal-200"
                     >
-                      Full Balance
+                      {payInv.paidAmount === 0 ? 'Full Payment' : 'Full Balance'}
                     </button>
                   </div>
                 </div>
@@ -772,29 +773,43 @@ export const InvoicesPage: React.FC = () => {
                       className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Type *</label>
-                    <select
+                    <ResponsiveSelect
+                      required
                       value={payType}
-                      onChange={(e) => setPayType(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
-                    >
-                      <option value="ADVANCE">ADVANCE</option>
-                      <option value="BALANCE">BALANCE</option>
-                    </select>
+                      onChange={(val) => {
+                        setPayType(val);
+                        if (val === 'FULL' || val === 'BALANCE') {
+                          setPayAmount(String(payInv.balanceAmount));
+                        } else if (val === 'ADVANCE') {
+                          setPayAmount(
+                            String(Math.min(payInv.balanceAmount, Math.round(payInv.totalAmount * 0.8 * 100) / 100))
+                          );
+                        }
+                      }}
+                      className="px-2.5 py-1.5"
+                      options={[
+                        { value: 'ADVANCE', label: 'ADVANCE' },
+                        { value: 'BALANCE', label: 'BALANCE' },
+                        { value: 'FULL', label: 'FULL PAYMENT' },
+                      ]}
+                    />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Mode *</label>
-                    <select
+                    <ResponsiveSelect
+                      required
                       value={payMode}
-                      onChange={(e) => setPayMode(e.target.value)}
-                      className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white"
-                    >
-                      <option value="UPI">UPI</option>
-                      <option value="CASH">CASH</option>
-                      <option value="BANK">BANK</option>
-                      <option value="CHEQUE">CHEQUE</option>
-                    </select>
+                      onChange={(val) => setPayMode(val)}
+                      className="px-2.5 py-1.5"
+                      options={[
+                        { value: 'UPI', label: 'UPI' },
+                        { value: 'CASH', label: 'CASH' },
+                        { value: 'BANK', label: 'BANK' },
+                        { value: 'CHEQUE', label: 'CHEQUE' },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -839,34 +854,23 @@ export const InvoicesPage: React.FC = () => {
                   No payments recorded yet.
                 </div>
               ) : (
-                <div className="border border-slate-200 rounded-lg overflow-hidden">
-                  <table className="min-w-full divide-y divide-slate-200 text-xs">
-                    <thead className="bg-slate-50 text-slate-600 uppercase">
-                      <tr>
-                        <th className="px-3 py-2 text-left">Date</th>
-                        <th className="px-3 py-2 text-left">Type / Mode</th>
-                        <th className="px-3 py-2 text-left">Ref / Remarks</th>
-                        <th className="px-3 py-2 text-right">Amount</th>
-                        {canEdit && <th className="px-3 py-2 w-10" />}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {payInv.payments.map((p) => (
-                        <tr key={p.paymentId}>
-                          <td className="px-3 py-2 whitespace-nowrap">{formatDate(p.paymentDate)}</td>
-                          <td className="px-3 py-2 space-x-1">
-                            <StatusBadge value={p.paymentType} />
-                            <span className="font-semibold text-slate-700">{p.paymentMode}</span>
-                          </td>
-                          <td className="px-3 py-2 text-slate-600">
-                            {p.referenceNo || '-'}
-                            {p.remarks ? ` (${p.remarks})` : ''}
-                          </td>
-                          <td className="px-3 py-2 text-right font-bold text-emerald-700">
-                            {formatINR(p.amount)}
-                          </td>
-                          {canEdit && (
-                            <td className="px-3 py-2 text-right">
+                <>
+                  {/* Mobile Cards */}
+                  <div className="sm:hidden space-y-2.5">
+                    {payInv.payments.map((p) => (
+                      <div
+                        key={p.paymentId}
+                        className="border border-slate-200 rounded-lg p-3 bg-white flex flex-col gap-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-slate-500">
+                            {formatDate(p.paymentDate)}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-emerald-700">
+                              {formatINR(p.amount)}
+                            </span>
+                            {canEdit && (
                               <button
                                 onClick={() => handleDeletePayment(p.paymentId)}
                                 className="p-1 text-rose-500 hover:text-rose-700"
@@ -874,13 +878,69 @@ export const InvoicesPage: React.FC = () => {
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
-                            </td>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-1.5">
+                            <StatusBadge value={p.paymentType} />
+                            <span className="font-semibold text-slate-700">{p.paymentMode}</span>
+                          </div>
+                          {(p.referenceNo || p.remarks) && (
+                            <span className="text-slate-500 truncate max-w-full">
+                              {p.referenceNo || '-'}
+                              {p.remarks ? ` (${p.remarks})` : ''}
+                            </span>
                           )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden sm:block border border-slate-200 rounded-lg overflow-x-auto">
+                    <table className="min-w-full divide-y divide-slate-200 text-xs">
+                      <thead className="bg-slate-50 text-slate-600 uppercase">
+                        <tr>
+                          <th className="px-3 py-2 text-left">Date</th>
+                          <th className="px-3 py-2 text-left">Type / Mode</th>
+                          <th className="px-3 py-2 text-left">Ref / Remarks</th>
+                          <th className="px-3 py-2 text-right">Amount</th>
+                          {canEdit && <th className="px-3 py-2 w-10" />}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {payInv.payments.map((p) => (
+                          <tr key={p.paymentId}>
+                            <td className="px-3 py-2 whitespace-nowrap">{formatDate(p.paymentDate)}</td>
+                            <td className="px-3 py-2 space-x-1">
+                              <StatusBadge value={p.paymentType} />
+                              <span className="font-semibold text-slate-700">{p.paymentMode}</span>
+                            </td>
+                            <td className="px-3 py-2 text-slate-600">
+                              {p.referenceNo || '-'}
+                              {p.remarks ? ` (${p.remarks})` : ''}
+                            </td>
+                            <td className="px-3 py-2 text-right font-bold text-emerald-700 whitespace-nowrap">
+                              {formatINR(p.amount)}
+                            </td>
+                            {canEdit && (
+                              <td className="px-3 py-2 text-right">
+                                <button
+                                  onClick={() => handleDeletePayment(p.paymentId)}
+                                  className="p-1 text-rose-500 hover:text-rose-700"
+                                  title="Remove payment"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           </div>

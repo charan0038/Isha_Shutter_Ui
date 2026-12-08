@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2, Plus, Trash2, Upload, X } from 'lucide-react';
-import api, { getApiError } from '../api/client';
+import api, { getApiError, resolveApiAssetUrl } from '../api/client';
 import type { BankAccount, CompanyProfile } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { INDIAN_STATE_CODES } from '../utils/format';
+import { ResponsiveSelect } from '../components/ResponsiveSelect';
+import { showErrorAlert, showSuccessAlert } from '../utils/alert';
 
 export const CompanyPage: React.FC = () => {
   const { hasPrivilege } = useAuth();
@@ -72,11 +74,17 @@ export const CompanyPage: React.FC = () => {
     setErr('');
     setSaving(true);
     try {
-      await api.put('/company', form);
+      await api.put('/company', {
+        ...form,
+        gstin: form.gstin.trim() || null,
+      });
       setMsg('Company profile updated successfully.');
       await load();
+      void showSuccessAlert('Saved!', 'Company profile updated successfully.');
     } catch (error) {
-      setErr(getApiError(error, 'Failed to update company profile'));
+      const message = getApiError(error, 'Failed to update company profile');
+      setErr(message);
+      void showErrorAlert('Save Failed', message);
     } finally {
       setSaving(false);
     }
@@ -90,8 +98,9 @@ export const CompanyPage: React.FC = () => {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       await load();
+      void showSuccessAlert('Uploaded!', `${kind === 'logo' ? 'Company logo' : 'Signature'} updated successfully.`);
     } catch (error) {
-      alert(getApiError(error, `Failed to upload ${kind}`));
+      void showErrorAlert('Upload Failed', getApiError(error, `Failed to upload ${kind}`));
     }
   };
 
@@ -116,8 +125,9 @@ export const CompanyPage: React.FC = () => {
       else await api.post('/company/banks', bankForm);
       setBankModal(false);
       await load();
+      void showSuccessAlert('Saved!', editBankId ? 'Bank account updated successfully.' : 'Bank account added successfully.');
     } catch (error) {
-      alert(getApiError(error, 'Failed to save bank account'));
+      void showErrorAlert('Save Failed', getApiError(error, 'Failed to save bank account'));
     }
   };
 
@@ -131,7 +141,7 @@ export const CompanyPage: React.FC = () => {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Company Profile & Bank Accounts</h1>
-        <p className="text-sm text-slate-500">Printed on every Quotation & Tax Invoice</p>
+        <p className="text-sm text-slate-500">Printed on every Quotation & Invoice</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -202,22 +212,19 @@ export const CompanyPage: React.FC = () => {
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-semibold text-slate-700 mb-1">State & Code</label>
-              <select
+              <ResponsiveSelect
                 value={form.stateCode}
-                onChange={(e) => {
-                  const found = INDIAN_STATE_CODES.find((s) => s.code === e.target.value);
-                  setForm({ ...form, stateCode: e.target.value, state: found ? found.name : form.state });
+                onChange={(val) => {
+                  const found = INDIAN_STATE_CODES.find((s) => s.code === val);
+                  setForm({ ...form, stateCode: val, state: found ? found.name : form.state });
                 }}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-              >
-                {INDIAN_STATE_CODES.map((s) => (
-                  <option key={s.code} value={s.code}>
-                    {s.code} - {s.name}
-                  </option>
-                ))}
-              </select>
+                options={INDIAN_STATE_CODES.map((s) => ({
+                  value: s.code,
+                  label: `${s.code} - ${s.name}`,
+                }))}
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label>
@@ -276,7 +283,7 @@ export const CompanyPage: React.FC = () => {
             <h3 className="font-bold text-slate-900 text-sm mb-2">Company Logo</h3>
             <div className="border border-dashed border-slate-300 rounded-lg p-4 text-center bg-slate-50">
               {profile?.logoPath ? (
-                <img src={profile.logoPath} alt="Logo" className="h-20 mx-auto object-contain mb-3" />
+                <img src={resolveApiAssetUrl(profile.logoPath)} alt="Logo" className="h-20 mx-auto object-contain mb-3" />
               ) : (
                 <div className="text-xs text-slate-400 py-6">No logo uploaded</div>
               )}
@@ -298,7 +305,7 @@ export const CompanyPage: React.FC = () => {
             <h3 className="font-bold text-slate-900 text-sm mb-2">Authorised Signature</h3>
             <div className="border border-dashed border-slate-300 rounded-lg p-4 text-center bg-slate-50">
               {profile?.signaturePath ? (
-                <img src={profile.signaturePath} alt="Signature" className="h-16 mx-auto object-contain mb-3" />
+                <img src={resolveApiAssetUrl(profile.signaturePath)} alt="Signature" className="h-16 mx-auto object-contain mb-3" />
               ) : (
                 <div className="text-xs text-slate-400 py-6">No signature uploaded</div>
               )}

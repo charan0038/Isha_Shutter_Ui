@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import api from '../api/client';
+import axios from 'axios';
+import api, { clearAuthStorage, refreshAccessToken } from '../api/client';
 import type { AuthUser, LoginResponse, UserMenuPrivilege } from '../types';
 
 export type PrivilegeAction = 'view' | 'add' | 'edit' | 'delete' | 'print';
@@ -20,11 +21,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cached = localStorage.getItem('isha_user');
     return cached ? (JSON.parse(cached) as AuthUser) : null;
   });
-  const [loading, setLoading] = useState<boolean>(!!localStorage.getItem('isha_token'));
+  const [loading, setLoading] = useState<boolean>(
+    Boolean(localStorage.getItem('isha_token') || localStorage.getItem('isha_refresh_token'))
+  );
 
   const refreshUser = async () => {
-    const token = localStorage.getItem('isha_token');
+    let token = localStorage.getItem('isha_token');
+    const hasRefresh = Boolean(localStorage.getItem('isha_refresh_token'));
+    if (!token && hasRefresh) {
+      token = await refreshAccessToken();
+    }
     if (!token) {
+      clearAuthStorage();
       setUser(null);
       setLoading(false);
       return;
@@ -33,10 +41,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { data } = await api.get<AuthUser>('/auth/me');
       setUser(data);
       localStorage.setItem('isha_user', JSON.stringify(data));
-    } catch {
-      localStorage.removeItem('isha_token');
-      localStorage.removeItem('isha_user');
-      setUser(null);
+    } catch (err) {
+      // Only clear session if auth actually failed; keep cached session on temporary network/server outage
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
+        clearAuthStorage();
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -49,13 +59,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (userName: string, password: string) => {
     const { data } = await api.post<LoginResponse>('/auth/login', { userName, password });
     localStorage.setItem('isha_token', data.token);
+    if (data.refreshToken) {
+      localStorage.setItem('isha_refresh_token', data.refreshToken);
+    }
     localStorage.setItem('isha_user', JSON.stringify(data.user));
     setUser(data.user);
   };
 
   const logout = () => {
-    localStorage.removeItem('isha_token');
-    localStorage.removeItem('isha_user');
+    const refreshToken = localStorage.getItem('isha_refresh_token');
+    if (refreshToken) {
+      api.post('/auth/logout', { refreshToken }).catch(() => {});
+    }
+    clearAuthStorage();
     setUser(null);
   };
 

@@ -4,6 +4,9 @@ import api, { getApiError } from '../api/client';
 import type { Item, Unit } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { formatINR } from '../utils/format';
+import { showSuccessAlert } from '../utils/alert';
+import { ResponsiveSelect } from '../components/ResponsiveSelect';
+import { NumericInput } from '../components/NumericInput';
 
 export const ItemsPage: React.FC = () => {
   const { hasPrivilege } = useAuth();
@@ -102,6 +105,7 @@ export const ItemsPage: React.FC = () => {
       }
       setItemModal(false);
       await loadAll();
+      void showSuccessAlert('Saved!', editItemId ? 'Item updated successfully.' : 'Item added successfully.');
     } catch (err) {
       setItemErr(getApiError(err, 'Failed to save item'));
     }
@@ -128,6 +132,7 @@ export const ItemsPage: React.FC = () => {
       }
       setUnitModal(false);
       await loadAll();
+      void showSuccessAlert('Saved!', editUnitId ? 'Unit updated successfully.' : 'Unit added successfully.');
     } catch (err) {
       setUnitErr(getApiError(err, 'Failed to save unit'));
     }
@@ -438,43 +443,40 @@ export const ItemsPage: React.FC = () => {
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Unit *</label>
-                  <select
+                  <ResponsiveSelect
                     required
-                    value={itemForm.unitId}
-                    onChange={(e) => setItemForm({ ...itemForm, unitId: Number(e.target.value) })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                  >
-                    {units.map((u) => (
-                      <option key={u.unitId} value={u.unitId}>
-                        {u.unitName}
-                      </option>
-                    ))}
-                  </select>
+                    value={itemForm.unitId ? String(itemForm.unitId) : ''}
+                    onChange={(val) => setItemForm({ ...itemForm, unitId: Number(val) })}
+                    options={units.map((u) => ({
+                      value: String(u.unitId),
+                      label: u.unitName,
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Default Rate *</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     step="0.01"
                     min="0"
                     required
+                    emptyOnZero={false}
                     value={itemForm.defaultRate}
-                    onChange={(e) => setItemForm({ ...itemForm, defaultRate: Number(e.target.value) })}
+                    onChange={(val) => setItemForm({ ...itemForm, defaultRate: val })}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">GST %</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     step="0.01"
                     min="0"
                     max="28"
                     required
+                    emptyOnZero={false}
                     value={itemForm.gstPercent}
-                    onChange={(e) => setItemForm({ ...itemForm, gstPercent: Number(e.target.value) })}
+                    onChange={(val) => setItemForm({ ...itemForm, gstPercent: val })}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>

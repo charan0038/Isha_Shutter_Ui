@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Maximize2, Minimize2, Printer, X } from 'lucide-react';
 import type { CompanyProfile, InvoiceDetail, QuotationDetail, TermsTemplate } from '../types';
 import { formatDate, formatINR, numberToIndianWords } from '../utils/format';
+import { resolveApiAssetUrl } from '../api/client';
 
 interface Props {
   type: 'QUOTATION' | 'INVOICE';
@@ -26,6 +27,11 @@ export const PrintDocumentModal: React.FC<Props> = ({
   const isInvoice = type === 'INVOICE';
   const inv = isInvoice ? (doc as InvoiceDetail) : null;
   const quot = !isInvoice ? (doc as QuotationDetail) : null;
+  const hasGst =
+    doc.igstAmount > 0 ||
+    doc.cgstAmount > 0 ||
+    doc.sgstAmount > 0 ||
+    doc.items.some((item) => Number(item.gstPercent) > 0);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -92,7 +98,7 @@ export const PrintDocumentModal: React.FC<Props> = ({
         {/* Action Bar */}
         <div className="bg-slate-800 text-white px-3 sm:px-4 py-2.5 rounded-t-xl flex flex-wrap items-center justify-between gap-2 no-print">
           <div className="font-semibold text-xs sm:text-sm truncate">
-            {isInvoice ? `Tax Invoice — ${inv?.invoiceNo}` : `Rate Quotation — ${quot?.quotNo}`}
+            {isInvoice ? `Invoice — ${inv?.invoiceNo}` : `Rate Quotation — ${quot?.quotNo}`}
           </div>
           <div className="flex items-center gap-2 ml-auto">
             {fitScale < 0.99 && (
@@ -158,7 +164,7 @@ export const PrintDocumentModal: React.FC<Props> = ({
                 className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0"
               >
                 <img
-                  src={company?.logoPath || '/logo.jpg'}
+                  src={resolveApiAssetUrl(company?.logoPath) || '/logo.jpg'}
                   onError={(e) => {
                     const target = e.currentTarget;
                     if (!target.src.endsWith('/logo.jpg')) {
@@ -166,7 +172,7 @@ export const PrintDocumentModal: React.FC<Props> = ({
                     }
                   }}
                   alt=""
-                  className="w-[430px] h-[430px] object-contain opacity-[0.08]"
+                  className="w-[430px] h-[430px] object-contain opacity-[0.08] translate-y-16"
                 />
               </div>
 
@@ -175,7 +181,7 @@ export const PrintDocumentModal: React.FC<Props> = ({
                 <div className="flex flex-row justify-between gap-4 pb-4 border-b-2 border-slate-800">
                   <div className="flex items-start gap-4">
                     <img
-                      src={company?.logoPath || '/logo.jpg'}
+                      src={resolveApiAssetUrl(company?.logoPath) || '/logo.jpg'}
                       onError={(e) => {
                         const target = e.currentTarget;
                         if (!target.src.endsWith('/logo.jpg')) {
@@ -192,17 +198,19 @@ export const PrintDocumentModal: React.FC<Props> = ({
                       {company?.tagline && <p className="text-xs text-slate-600 mt-0.5">{company.tagline}</p>}
                       <p className="text-xs text-slate-600 mt-1 max-w-md">{companyAddress}</p>
                       <div className="text-xs text-slate-700 mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
-                        {company?.phone && <span>Phone: {company.phone}</span>}
-                        {company?.email && <span>Email: {company.email}</span>}
-                        {company?.gstin && <span className="font-semibold">GSTIN: {company.gstin}</span>}
-                        {company?.stateCode && <span>State Code: {company.stateCode}</span>}
+                        {company?.phone?.trim() && <span>Phone: {company.phone.trim()}</span>}
+                        {company?.email?.trim() && <span>Email: {company.email.trim()}</span>}
+                        {company?.gstin?.trim() && (
+                          <span className="font-semibold">GSTIN: {company.gstin.trim()}</span>
+                        )}
+                        {company?.stateCode?.trim() && <span>State Code: {company.stateCode.trim()}</span>}
                       </div>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
                     <div className="inline-block px-3 py-1 bg-slate-900 text-white text-xs font-bold uppercase tracking-wider rounded">
-                      {isInvoice ? 'Tax Invoice' : 'Rate Quotation'}
+                      {isInvoice ? 'Invoice' : 'Rate Quotation'}
                     </div>
                     <div className="mt-2 text-lg font-bold text-slate-900">
                       {isInvoice ? inv?.invoiceNo : quot?.quotNo}
@@ -240,10 +248,10 @@ export const PrintDocumentModal: React.FC<Props> = ({
                       Phone: {doc.customer.phone}
                       {doc.customer.altPhone ? ` / ${doc.customer.altPhone}` : ''}
                     </div>
-                    {doc.customer.gstin && (
+                    {doc.customer.gstin?.trim() && (
                       <div className="font-semibold text-slate-900 mt-0.5">
-                        GSTIN: {doc.customer.gstin}{' '}
-                        {doc.customer.stateCode ? `(State Code: ${doc.customer.stateCode})` : ''}
+                        GSTIN: {doc.customer.gstin.trim()}{' '}
+                        {doc.customer.stateCode?.trim() ? `(State Code: ${doc.customer.stateCode.trim()})` : ''}
                       </div>
                     )}
                   </div>
@@ -254,12 +262,16 @@ export const PrintDocumentModal: React.FC<Props> = ({
                           Payment Status
                         </div>
                         <div className="font-bold text-sm mt-0.5">{inv?.paymentStatus}</div>
-                        <div className="text-slate-600 mt-1">
-                          Paid: <span className="font-semibold text-emerald-700">{formatINR(inv?.paidAmount)}</span>
-                        </div>
-                        <div className="text-slate-600">
-                          Balance: <span className="font-semibold text-rose-700">{formatINR(inv?.balanceAmount)}</span>
-                        </div>
+                        {inv && inv.balanceAmount > 0 && (
+                          <>
+                            <div className="text-slate-600 mt-1">
+                              Paid: <span className="font-semibold text-emerald-700">{formatINR(inv.paidAmount)}</span>
+                            </div>
+                            <div className="text-slate-600">
+                              Balance: <span className="font-semibold text-rose-700">{formatINR(inv.balanceAmount)}</span>
+                            </div>
+                          </>
+                        )}
                       </div>
                     ) : (
                       <div>
@@ -285,7 +297,7 @@ export const PrintDocumentModal: React.FC<Props> = ({
                         <th className="border border-slate-300 px-2 py-2 text-right w-16">Sq.Ft</th>
                         <th className="border border-slate-300 px-2 py-2 text-right w-14">Qty</th>
                         <th className="border border-slate-300 px-2 py-2 text-right w-20">Rate</th>
-                        <th className="border border-slate-300 px-2 py-2 text-right w-14">GST%</th>
+                        {hasGst && <th className="border border-slate-300 px-2 py-2 text-right w-14">GST%</th>}
                         <th className="border border-slate-300 px-2 py-2 text-right w-24">Amount</th>
                       </tr>
                     </thead>
@@ -307,7 +319,9 @@ export const PrintDocumentModal: React.FC<Props> = ({
                           <td className="border border-slate-300 px-2 py-1.5 text-right">
                             {Number(item.rate).toFixed(2)}
                           </td>
-                          <td className="border border-slate-300 px-2 py-1.5 text-right">{item.gstPercent}%</td>
+                          {hasGst && (
+                            <td className="border border-slate-300 px-2 py-1.5 text-right">{item.gstPercent}%</td>
+                          )}
                           <td className="border border-slate-300 px-2 py-1.5 text-right font-semibold">
                             {Number(item.amount).toFixed(2)}
                           </td>
@@ -359,23 +373,26 @@ export const PrintDocumentModal: React.FC<Props> = ({
                         <span>- {formatINR(doc.discountAmount)}</span>
                       </div>
                     )}
-                    {doc.igstAmount > 0 ? (
-                      <div className="flex justify-between">
-                        <span className="text-slate-600">IGST</span>
-                        <span className="font-semibold">{formatINR(doc.igstAmount)}</span>
-                      </div>
-                    ) : (
-                      <>
+                    {hasGst &&
+                      (doc.igstAmount > 0 ? (
                         <div className="flex justify-between">
-                          <span className="text-slate-600">CGST</span>
-                          <span className="font-semibold">{formatINR(doc.cgstAmount)}</span>
+                          <span className="text-slate-600">IGST</span>
+                          <span className="font-semibold">{formatINR(doc.igstAmount)}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-600">SGST</span>
-                          <span className="font-semibold">{formatINR(doc.sgstAmount)}</span>
-                        </div>
-                      </>
-                    )}
+                      ) : (
+                        (doc.cgstAmount > 0 || doc.sgstAmount > 0) && (
+                          <>
+                            <div className="flex justify-between">
+                              <span className="text-slate-600">CGST</span>
+                              <span className="font-semibold">{formatINR(doc.cgstAmount)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-600">SGST</span>
+                              <span className="font-semibold">{formatINR(doc.sgstAmount)}</span>
+                            </div>
+                          </>
+                        )
+                      ))}
                     <div className="flex justify-between text-slate-500">
                       <span>Round Off</span>
                       <span>{doc.roundOff >= 0 ? `+${doc.roundOff.toFixed(2)}` : doc.roundOff.toFixed(2)}</span>
@@ -384,7 +401,7 @@ export const PrintDocumentModal: React.FC<Props> = ({
                       <span>Grand Total</span>
                       <span>{formatINR(doc.totalAmount)}</span>
                     </div>
-                    {isInvoice && inv && (
+                    {isInvoice && inv && inv.balanceAmount > 0 && (
                       <>
                         <div className="flex justify-between text-emerald-700 pt-1">
                           <span>Paid Amount</span>
@@ -420,7 +437,7 @@ export const PrintDocumentModal: React.FC<Props> = ({
                   </div>
                   {company?.signaturePath ? (
                     <img
-                      src={company.signaturePath}
+                      src={resolveApiAssetUrl(company.signaturePath)}
                       alt="Signature"
                       className="h-12 ml-auto object-contain mb-1"
                     />

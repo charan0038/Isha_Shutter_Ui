@@ -13,6 +13,7 @@ const STYLES: Record<string, string> = {
   CANCELLED: 'bg-slate-200 text-slate-600 border-slate-300 line-through',
   ADVANCE: 'bg-sky-50 text-sky-700 border-sky-200',
   BALANCE: 'bg-teal-50 text-teal-700 border-teal-200',
+  FULL: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   LOGIN: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   CREATE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   UPDATE: 'bg-amber-50 text-amber-700 border-amber-200',

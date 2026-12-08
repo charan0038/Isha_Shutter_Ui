@@ -3,6 +3,9 @@ import { Edit2, Plus, Trash2, X } from 'lucide-react';
 import api, { getApiError } from '../api/client';
 import type { DocumentSequence, TermsTemplate } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { ResponsiveSelect } from '../components/ResponsiveSelect';
+import { NumericInput } from '../components/NumericInput';
+import { showErrorAlert, showSuccessAlert } from '../utils/alert';
 
 export const MastersPage: React.FC = () => {
   const { hasPrivilege } = useAuth();
@@ -54,8 +57,9 @@ export const MastersPage: React.FC = () => {
       else await api.post('/terms-templates', termForm);
       setTermModal(false);
       await load();
+      void showSuccessAlert('Saved!', editTermId ? 'Terms template updated.' : 'Terms template added.');
     } catch (err) {
-      alert(getApiError(err, 'Failed to save terms template'));
+      void showErrorAlert('Save Failed', getApiError(err, 'Failed to save terms template'));
     }
   };
 
@@ -72,8 +76,9 @@ export const MastersPage: React.FC = () => {
       else await api.post('/document-sequences', seqForm);
       setSeqModal(false);
       await load();
+      void showSuccessAlert('Saved!', editSeqId ? 'Document sequence updated.' : 'Document sequence added.');
     } catch (err) {
-      alert(getApiError(err, 'Failed to save sequence'));
+      void showErrorAlert('Save Failed', getApiError(err, 'Failed to save sequence'));
     }
   };
 
@@ -292,16 +297,17 @@ export const MastersPage: React.FC = () => {
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Document Type *</label>
-                  <select
+                  <ResponsiveSelect
+                    required
                     value={termForm.docType}
-                    onChange={(e) => setTermForm({ ...termForm, docType: e.target.value as 'QUOTATION' | 'INVOICE' })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                  >
-                    <option value="QUOTATION">QUOTATION</option>
-                    <option value="INVOICE">INVOICE</option>
-                  </select>
+                    onChange={(val) => setTermForm({ ...termForm, docType: val as 'QUOTATION' | 'INVOICE' })}
+                    options={[
+                      { value: 'QUOTATION', label: 'QUOTATION' },
+                      { value: 'INVOICE', label: 'INVOICE' },
+                    ]}
+                  />
                 </div>
               </div>
               <div>
@@ -353,16 +359,17 @@ export const MastersPage: React.FC = () => {
             </div>
             <form onSubmit={saveSeq} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Doc Type</label>
-                  <select
+                  <ResponsiveSelect
+                    required
                     value={seqForm.docType}
-                    onChange={(e) => setSeqForm({ ...seqForm, docType: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                  >
-                    <option value="QUOTATION">QUOTATION</option>
-                    <option value="INVOICE">INVOICE</option>
-                  </select>
+                    onChange={(val) => setSeqForm({ ...seqForm, docType: val })}
+                    options={[
+                      { value: 'QUOTATION', label: 'QUOTATION' },
+                      { value: 'INVOICE', label: 'INVOICE' },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Financial Year</label>
@@ -388,12 +395,12 @@ export const MastersPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Last Number</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min="0"
                     required
+                    emptyOnZero={false}
                     value={seqForm.lastNumber}
-                    onChange={(e) => setSeqForm({ ...seqForm, lastNumber: Number(e.target.value) })}
+                    onChange={(val) => setSeqForm({ ...seqForm, lastNumber: val })}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>

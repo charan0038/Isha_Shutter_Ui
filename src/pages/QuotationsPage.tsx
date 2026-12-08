@@ -19,9 +19,11 @@ import type {
 } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { addDaysISO, formatDate, formatINR, todayISO } from '../utils/format';
+import { showSuccessAlert } from '../utils/alert';
 import { StatusBadge } from '../components/StatusBadge';
 import { EditableLineItem, LineItemsEditor } from '../components/LineItemsEditor';
 import { PrintDocumentModal } from '../components/PrintDocumentModal';
+import { ResponsiveSelect } from '../components/ResponsiveSelect';
 
 const STATUS_FILTERS = ['ALL', 'DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'INVOICED'];
 
@@ -163,7 +165,7 @@ export const QuotationsPage: React.FC = () => {
     setSaving(true);
     try {
       const payload = {
-        quotNo: editingId ? quotNo : quotNo || null,
+        quotNo: editingId ? quotNo : null,
         quotDate,
         validUntil: validUntil || null,
         customerId: Number(customerId),
@@ -188,6 +190,7 @@ export const QuotationsPage: React.FC = () => {
       }
       setModalOpen(false);
       await loadList();
+      void showSuccessAlert('Saved!', editingId ? 'Quotation updated successfully.' : 'Quotation created successfully.');
     } catch (err) {
       setFormErr(getApiError(err, 'Failed to save quotation'));
     } finally {
@@ -205,11 +208,11 @@ export const QuotationsPage: React.FC = () => {
   };
 
   const handleConvertToInvoice = async (q: QuotationList) => {
-    if (!confirm(`Convert quotation ${q.quotNo} into a Tax Invoice?`)) return;
+    if (!confirm(`Convert quotation ${q.quotNo} into an Invoice?`)) return;
     try {
       const { data } = await api.post(`/quotations/${q.quotationId}/convert-to-invoice`, {});
-      alert(`Created Invoice ${data.invoiceNo} successfully!`);
       await loadList();
+      void showSuccessAlert('Invoice Created!', `Created Invoice ${data.invoiceNo} successfully.`);
     } catch (err) {
       alert(getApiError(err, 'Failed to convert to invoice'));
     }
@@ -246,7 +249,7 @@ export const QuotationsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Rate Quotations</h1>
-          <p className="text-sm text-slate-500">Create estimates, manage approvals & convert to tax invoices</p>
+          <p className="text-sm text-slate-500">Create estimates, manage approvals & convert to invoices</p>
         </div>
         {canAdd && (
           <button
@@ -489,13 +492,13 @@ export const QuotationsPage: React.FC = () => {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 overflow-y-auto p-2 sm:p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-5xl mx-auto my-2 sm:my-6 p-4 sm:p-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
-              <h3 className="text-lg font-bold text-slate-900">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-5xl mx-auto my-2 sm:my-6 p-3.5 sm:p-6">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">
                 {editingId ? `Edit Quotation — ${quotNo}` : 'Create Rate Quotation'}
               </h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button onClick={() => setModalOpen(false)} className="text-slate-400 hover:text-slate-600 shrink-0">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -504,49 +507,46 @@ export const QuotationsPage: React.FC = () => {
               {formErr && <div className="p-3 rounded-lg bg-rose-50 text-rose-700 text-sm">{formErr}</div>}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Quotation No</label>
                   <input
                     value={quotNo}
-                    onChange={(e) => setQuotNo(e.target.value)}
-                    disabled={!!editingId}
+                    readOnly
+                    disabled
                     placeholder="Auto (EST-...)"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50 font-semibold"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-100 text-slate-600 font-semibold cursor-not-allowed"
                   />
                 </div>
-                <div className="lg:col-span-2">
+                <div className="min-w-0 lg:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Customer *</label>
-                  <select
+                  <ResponsiveSelect
                     required
-                    value={customerId}
-                    onChange={(e) => setCustomerId(e.target.value ? Number(e.target.value) : '')}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                  >
-                    <option value="">-- Select Customer --</option>
-                    {customers.map((c) => (
-                      <option key={c.customerId} value={c.customerId}>
-                        {c.customerName} ({c.phone})
-                      </option>
-                    ))}
-                  </select>
+                    value={customerId === '' ? '' : String(customerId)}
+                    onChange={(val) => setCustomerId(val ? Number(val) : '')}
+                    placeholder="-- Select Customer --"
+                    options={customers.map((c) => ({
+                      value: String(c.customerId),
+                      label: `${c.customerName} (${c.phone})`,
+                    }))}
+                  />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Quot Date *</label>
                   <input
                     type="date"
                     required
                     value={quotDate}
                     onChange={(e) => setQuotDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Valid Until</label>
                   <input
                     type="date"
                     value={validUntil}
                     onChange={(e) => setValidUntil(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
               </div>
@@ -562,7 +562,7 @@ export const QuotationsPage: React.FC = () => {
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
+                <div className="min-w-0 sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
                   <textarea
                     rows={2}
@@ -572,18 +572,19 @@ export const QuotationsPage: React.FC = () => {
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Status</label>
-                  <select
+                  <ResponsiveSelect
+                    required
                     value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                  >
-                    <option value="DRAFT">DRAFT</option>
-                    <option value="SENT">SENT</option>
-                    <option value="APPROVED">APPROVED</option>
-                    <option value="REJECTED">REJECTED</option>
-                  </select>
+                    onChange={(val) => setStatus(val)}
+                    options={[
+                      { value: 'DRAFT', label: 'DRAFT' },
+                      { value: 'SENT', label: 'SENT' },
+                      { value: 'APPROVED', label: 'APPROVED' },
+                      { value: 'REJECTED', label: 'REJECTED' },
+                    ]}
+                  />
                 </div>
               </div>
 

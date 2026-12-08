@@ -2,6 +2,8 @@ import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Item } from '../types';
 import { computeLineAmount, formatINR, parseSizeToSqFt } from '../utils/format';
+import { ResponsiveSelect } from './ResponsiveSelect';
+import { NumericInput } from './NumericInput';
 
 export interface EditableLineItem {
   sNo: number;
@@ -154,20 +156,18 @@ export const LineItemsEditor: React.FC<Props> = ({
                 </div>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">Item Master</label>
-                <select
+                <ResponsiveSelect
                   value={row.itemId ?? ''}
-                  onChange={(e) => handleSelectMaster(idx, e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"
-                >
-                  <option value="">-- Custom --</option>
-                  {masterItems.map((m) => (
-                    <option key={m.itemId} value={m.itemId}>
-                      {m.itemCode} - {m.itemName}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => handleSelectMaster(idx, val)}
+                  placeholder="-- Custom --"
+                  className="px-2.5 py-2 text-xs"
+                  options={masterItems.map((m) => ({
+                    value: String(m.itemId),
+                    label: `${m.itemCode} - ${m.itemName}`,
+                  }))}
+                />
               </div>
 
               <div>
@@ -221,37 +221,37 @@ export const LineItemsEditor: React.FC<Props> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Qty *</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     step="0.01"
                     min="0.01"
                     required
+                    emptyOnZero={false}
                     value={row.qty}
-                    onChange={(e) => updateRow(idx, { qty: Number(e.target.value) || 0 })}
+                    onChange={(val) => updateRow(idx, { qty: val })}
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">Rate (₹) *</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     step="0.01"
                     min="0"
                     required
+                    emptyOnZero={false}
                     value={row.rate}
-                    onChange={(e) => updateRow(idx, { rate: Number(e.target.value) || 0 })}
+                    onChange={(val) => updateRow(idx, { rate: val })}
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">GST %</label>
-                  <input
-                    type="number"
+                  <NumericInput
                     step="0.01"
                     min="0"
                     max="28"
+                    emptyOnZero
                     value={row.gstPercent}
-                    onChange={(e) => updateRow(idx, { gstPercent: Number(e.target.value) || 0 })}
+                    onChange={(val) => updateRow(idx, { gstPercent: val })}
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white"
                   />
                 </div>
@@ -343,35 +343,35 @@ export const LineItemsEditor: React.FC<Props> = ({
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <input
-                      type="number"
+                    <NumericInput
                       step="0.01"
                       min="0.01"
                       required
+                      emptyOnZero={false}
                       value={row.qty}
-                      onChange={(e) => updateRow(idx, { qty: Number(e.target.value) || 0 })}
+                      onChange={(val) => updateRow(idx, { qty: val })}
                       className="w-full text-right rounded-md border border-slate-300 px-2 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <input
-                      type="number"
+                    <NumericInput
                       step="0.01"
                       min="0"
                       required
+                      emptyOnZero={false}
                       value={row.rate}
-                      onChange={(e) => updateRow(idx, { rate: Number(e.target.value) || 0 })}
+                      onChange={(val) => updateRow(idx, { rate: val })}
                       className="w-full text-right rounded-md border border-slate-300 px-2 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                   </td>
                   <td className="px-2 py-2">
-                    <input
-                      type="number"
+                    <NumericInput
                       step="0.01"
                       min="0"
                       max="28"
+                      emptyOnZero
                       value={row.gstPercent}
-                      onChange={(e) => updateRow(idx, { gstPercent: Number(e.target.value) || 0 })}
+                      onChange={(val) => updateRow(idx, { gstPercent: val })}
                       className="w-full text-right rounded-md border border-slate-300 px-2 py-1.5 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                   </td>
@@ -405,32 +405,33 @@ export const LineItemsEditor: React.FC<Props> = ({
           </div>
           <div className="flex justify-between items-center text-slate-600">
             <span>Discount (₹)</span>
-            <input
-              type="number"
+            <NumericInput
               step="0.01"
               min="0"
+              emptyOnZero
               value={discountAmount}
-              onChange={(e) => onDiscountChange(Number(e.target.value) || 0)}
+              onChange={onDiscountChange}
               className="w-28 text-right rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium"
             />
           </div>
-          {isInterState ? (
-            <div className="flex justify-between text-slate-600">
-              <span>IGST (Inter-State)</span>
-              <span className="font-medium text-slate-900">{formatINR(igst)}</span>
-            </div>
-          ) : (
-            <>
+          {(igst > 0 || cgst > 0 || sgst > 0) &&
+            (isInterState ? (
               <div className="flex justify-between text-slate-600">
-                <span>CGST</span>
-                <span className="font-medium text-slate-900">{formatINR(cgst)}</span>
+                <span>IGST (Inter-State)</span>
+                <span className="font-medium text-slate-900">{formatINR(igst)}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>SGST</span>
-                <span className="font-medium text-slate-900">{formatINR(sgst)}</span>
-              </div>
-            </>
-          )}
+            ) : (
+              <>
+                <div className="flex justify-between text-slate-600">
+                  <span>CGST</span>
+                  <span className="font-medium text-slate-900">{formatINR(cgst)}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>SGST</span>
+                  <span className="font-medium text-slate-900">{formatINR(sgst)}</span>
+                </div>
+              </>
+            ))}
           <div className="flex justify-between text-slate-500 text-xs">
             <span>Round Off</span>
             <span>{roundOff >= 0 ? `+${roundOff.toFixed(2)}` : roundOff.toFixed(2)}</span>

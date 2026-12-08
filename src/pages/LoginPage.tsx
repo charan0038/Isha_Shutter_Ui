@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -28,6 +29,36 @@ export const LoginPage: React.FC = () => {
   const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [loggedInAnim, setLoggedInAnim] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState<number>(() => {
+    const raw = Number(localStorage.getItem('isha_login_attempts') || '0');
+    return Number.isFinite(raw) ? raw : 0;
+  });
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(() => {
+    const waitUntil = Number(localStorage.getItem('isha_login_wait_until') || '0');
+    const diff = Math.ceil((waitUntil - Date.now()) / 1000);
+    return diff > 0 ? diff : 0;
+  });
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) {
+      localStorage.removeItem('isha_login_wait_until');
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const waitUntil = Number(localStorage.getItem('isha_login_wait_until') || '0');
+      const diff = Math.ceil((waitUntil - Date.now()) / 1000);
+      if (diff <= 0) {
+        setCooldownSeconds(0);
+        setFailedAttempts(0);
+        localStorage.removeItem('isha_login_wait_until');
+        localStorage.removeItem('isha_login_attempts');
+        setError('');
+      } else {
+        setCooldownSeconds(diff);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
 
   // Forgot Password state
   const [fpUserName, setFpUserName] = useState('');
@@ -38,19 +69,54 @@ export const LoginPage: React.FC = () => {
   const [fpSuccess, setFpSuccess] = useState('');
   const [fpSubmitting, setFpSubmitting] = useState(false);
 
+  const startCooldown = (seconds: number) => {
+    const secs = Math.max(1, seconds);
+    const waitUntil = Date.now() + secs * 1000;
+    localStorage.setItem('isha_login_wait_until', String(waitUntil));
+    localStorage.removeItem('isha_login_attempts');
+    setFailedAttempts(0);
+    setCooldownSeconds(secs);
+    setPassword('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || loggedInAnim) return;
+    if (submitting || loggedInAnim || cooldownSeconds > 0) return;
     setError('');
     setSubmitting(true);
     try {
       await login(userName.trim(), password);
+      localStorage.removeItem('isha_login_attempts');
+      localStorage.removeItem('isha_login_wait_until');
+      setFailedAttempts(0);
+      setCooldownSeconds(0);
       setLoggedInAnim(true);
       setTimeout(() => {
         navigate('/');
       }, 700);
     } catch (err) {
-      setError(getApiError(err, 'Invalid username or password'));
+      let retryAfter = 0;
+      if (axios.isAxiosError(err)) {
+        const data = err.response?.data as { retryAfterSeconds?: number } | undefined;
+        if (typeof data?.retryAfterSeconds === 'number' && data.retryAfterSeconds > 0) {
+          retryAfter = data.retryAfterSeconds;
+        }
+      }
+
+      if (retryAfter > 0) {
+        startCooldown(retryAfter);
+        setError('');
+      } else {
+        const nextAttempts = failedAttempts + 1;
+        if (nextAttempts >= 5) {
+          startCooldown(30);
+          setError('');
+        } else {
+          localStorage.setItem('isha_login_attempts', String(nextAttempts));
+          setFailedAttempts(nextAttempts);
+          setError(getApiError(err, 'Invalid username or password'));
+        }
+      }
       setShakeKey((k) => k + 1);
     } finally {
       setSubmitting(false);
@@ -166,9 +232,11 @@ export const LoginPage: React.FC = () => {
 
         {mode === 'login' ? (
           <form key="login-form" onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-4 animate-fade-in-up">
-            {error && (
+            {(cooldownSeconds > 0 || error) && (
               <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
-                {error}
+                {cooldownSeconds > 0
+                  ? `Incorrect password entered 5 times. Please try again in ${cooldownSeconds}s.`
+                  : error}
               </div>
             )}
 
@@ -195,11 +263,12 @@ export const LoginPage: React.FC = () => {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  disabled={cooldownSeconds > 0 || submitting || loggedInAnim}
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm bg-white transition-all focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 focus:outline-none"
-                  placeholder="Enter your password"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm bg-white transition-all focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  placeholder={cooldownSeconds > 0 ? `Wait ${cooldownSeconds}s to enter password` : 'Enter your password'}
                 />
                 <button
                   type="button"
@@ -225,7 +294,7 @@ export const LoginPage: React.FC = () => {
 
             <button
               type="submit"
-              disabled={submitting || loggedInAnim}
+              disabled={submitting || loggedInAnim || cooldownSeconds > 0}
               className="relative overflow-hidden w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-slate-900 via-blue-900 to-slate-900 hover:from-blue-700 hover:to-blue-600 text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.99] disabled:opacity-65 flex items-center justify-center gap-2"
             >
               <span
@@ -237,6 +306,8 @@ export const LoginPage: React.FC = () => {
                   <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
                   Signing in...
                 </>
+              ) : cooldownSeconds > 0 ? (
+                `Please wait ${cooldownSeconds}s`
               ) : (
                 'Sign In'
               )}

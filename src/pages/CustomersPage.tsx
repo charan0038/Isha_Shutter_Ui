@@ -4,6 +4,8 @@ import api, { getApiError } from '../api/client';
 import type { Customer } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { INDIAN_STATE_CODES } from '../utils/format';
+import { showSuccessAlert } from '../utils/alert';
+import { ResponsiveSelect } from '../components/ResponsiveSelect';
 
 const EMPTY_FORM = {
   customerCode: '',
@@ -89,13 +91,18 @@ export const CustomersPage: React.FC = () => {
     setFormErr('');
     setSaving(true);
     try {
+      const payload = {
+        ...form,
+        gstin: form.gstin.trim() || null,
+      };
       if (editingId) {
-        await api.put(`/customers/${editingId}`, form);
+        await api.put(`/customers/${editingId}`, payload);
       } else {
-        await api.post('/customers', form);
+        await api.post('/customers', payload);
       }
       setModalOpen(false);
       await load();
+      void showSuccessAlert('Saved!', editingId ? 'Customer updated successfully.' : 'Customer added successfully.');
     } catch (err) {
       setFormErr(getApiError(err, 'Failed to save customer'));
     } finally {
@@ -194,7 +201,7 @@ export const CustomersPage: React.FC = () => {
               </div>
               <div className="text-xs text-slate-600 space-y-0.5">
                 <div>Phone: <span className="font-medium text-slate-800">{c.phone}</span></div>
-                {c.gstin && <div>GSTIN: <span className="font-mono">{c.gstin}</span></div>}
+                {c.gstin?.trim() && <div>GSTIN: <span className="font-mono">{c.gstin.trim()}</span></div>}
                 <div>
                   Location: {[c.city, c.state].filter(Boolean).join(', ') || '-'}
                   {c.stateCode ? ` (${c.stateCode})` : ''}
@@ -377,20 +384,17 @@ export const CustomersPage: React.FC = () => {
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">State & Code</label>
-                  <select
+                  <ResponsiveSelect
                     value={form.stateCode}
-                    onChange={(e) => handleStateSelect(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
-                  >
-                    <option value="">-- Select State --</option>
-                    {INDIAN_STATE_CODES.map((s) => (
-                      <option key={s.code} value={s.code}>
-                        {s.code} - {s.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleStateSelect(val)}
+                    placeholder="-- Select State --"
+                    options={INDIAN_STATE_CODES.map((s) => ({
+                      value: s.code,
+                      label: `${s.code} - ${s.name}`,
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">City</label>
