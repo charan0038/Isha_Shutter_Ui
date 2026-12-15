@@ -85,7 +85,7 @@ export const DocumentSheet = forwardRef<HTMLDivElement, DocumentSheetProps>(
                 }
               }}
               alt="Isha Shutters Logo"
-              className="h-28 w-28 object-contain shrink-0"
+              className="h-28 w-28 object-contain shrink-0 ml-5"
             />
             <div className="flex-1 text-center flex flex-col items-center justify-center px-2">
               <h1 className="text-2xl font-extrabold tracking-tight uppercase">

@@ -4,7 +4,7 @@ import api, { getApiError } from '../api/client';
 import { invalidateCache, readCache, swrFetch } from '../api/cache';
 import type { Customer } from '../types';
 import { useAuth } from '../context/AuthContext';
-import { showSuccessAlert } from '../utils/alert';
+import { showErrorAlert, showSuccessAlert } from '../utils/alert';
 
 const EMPTY_FORM = {
   customerCode: '',
@@ -87,12 +87,31 @@ export const CustomersPage: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErr('');
+
+    const trimmedName = form.customerName.trim();
+    const trimmedPhone = form.phone.trim();
+    const duplicate = customers.find(
+      (c) =>
+        c.customerId !== editingId &&
+        c.customerName.trim().toLowerCase() === trimmedName.toLowerCase() &&
+        c.phone.trim() === trimmedPhone
+    );
+    if (duplicate) {
+      const msg = `Customer "${trimmedName}" with phone "${trimmedPhone}" already exists.`;
+      setFormErr(msg);
+      void showErrorAlert('Customer Already Exists', msg);
+      return;
+    }
+
     setSaving(true);
     try {
       const trimmedGstin = form.gstin.trim().toUpperCase();
       const derivedStateCode = /^[0-9]{2}/.test(trimmedGstin) ? trimmedGstin.slice(0, 2) : null;
       const payload = {
         ...form,
+        customerCode: form.customerCode.trim(),
+        customerName: trimmedName,
+        phone: trimmedPhone,
         gstin: trimmedGstin || null,
         city: null,
         state: null,
@@ -109,7 +128,9 @@ export const CustomersPage: React.FC = () => {
       await load();
       void showSuccessAlert('Saved!', editingId ? 'Customer updated successfully.' : 'Customer added successfully.');
     } catch (err) {
-      setFormErr(getApiError(err, 'Failed to save customer'));
+      const msg = getApiError(err, 'Failed to save customer');
+      setFormErr(msg);
+      void showErrorAlert('Cannot Save Customer', msg);
     } finally {
       setSaving(false);
     }
