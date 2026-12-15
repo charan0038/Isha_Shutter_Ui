@@ -18,7 +18,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import type { UserMenuPrivilege } from '../types';
 import api, { getApiError } from '../api/client';
-import { readCache, swrFetch } from '../api/cache';
+import { swrFetch } from '../api/cache';
 import { showSuccessAlert } from '../utils/alert';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -47,18 +47,11 @@ export const Layout: React.FC = () => {
 
   useEffect(() => {
     if (!user) return;
-    const timer = window.setTimeout(() => {
-      if (readCache('customers:lookup') === null) {
-        swrFetch('customers:lookup', async () => (await api.get('/customers/lookup')).data).catch(() => {});
-      }
-      if (readCache('items:lookup') === null) {
-        swrFetch('items:lookup', async () => (await api.get('/items/lookup')).data).catch(() => {});
-      }
-      if (readCache('company') === null) {
-        swrFetch('company', async () => (await api.get('/company')).data).catch(() => {});
-      }
-    }, 250);
-    return () => window.clearTimeout(timer);
+    swrFetch('customers:lookup', async () => (await api.get('/customers/lookup')).data, undefined, 30_000).catch(() => {});
+    swrFetch('items:lookup', async () => (await api.get('/items/lookup')).data, undefined, 30_000).catch(() => {});
+    swrFetch('company', async () => (await api.get('/company')).data, undefined, 30_000).catch(() => {});
+    swrFetch('terms:QUOTATION', async () => (await api.get('/terms-templates/default/QUOTATION')).data, undefined, 30_000).catch(() => {});
+    swrFetch('terms:INVOICE', async () => (await api.get('/terms-templates/default/INVOICE')).data, undefined, 30_000).catch(() => {});
   }, [user?.userId]);
 
   const handleLogout = () => {

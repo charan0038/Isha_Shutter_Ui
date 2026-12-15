@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Edit2, Plus, Search, Trash2, X } from 'lucide-react';
 import api, { getApiError } from '../api/client';
-import { invalidateCache, readCache, swrFetch } from '../api/cache';
+import { invalidateCache, readCache, swrFetch, writeCache } from '../api/cache';
 import type { Customer } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { showErrorAlert, showSuccessAlert } from '../utils/alert';
@@ -47,6 +47,9 @@ export const CustomersPage: React.FC = () => {
         (data) => {
           setCustomers(data);
           setLoading(false);
+          if (!q) {
+            writeCache('customers:lookup', data.filter((c) => c.isActive));
+          }
         }
       );
     } catch (err) {

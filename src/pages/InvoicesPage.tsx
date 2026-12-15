@@ -39,10 +39,13 @@ export const InvoicesPage: React.FC = () => {
   const canPrint = hasPrivilege('INVOICES', 'print');
 
   const [invoices, setInvoices] = useState<InvoiceList[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [masterItems, setMasterItems] = useState<Item[]>([]);
-  const [company, setCompany] = useState<CompanyProfile | null>(null);
-  const [terms, setTerms] = useState<TermsTemplate | null>(null);
+  const [customers, setCustomers] = useState<Customer[]>(() => readCache<Customer[]>('customers:lookup') ?? []);
+  const [customersLoading, setCustomersLoading] = useState(
+    () => (readCache<Customer[]>('customers:lookup') ?? []).length === 0
+  );
+  const [masterItems, setMasterItems] = useState<Item[]>(() => readCache<Item[]>('items:lookup') ?? []);
+  const [company, setCompany] = useState<CompanyProfile | null>(() => readCache<CompanyProfile>('company'));
+  const [terms, setTerms] = useState<TermsTemplate | null>(() => readCache<TermsTemplate | null>('terms:INVOICE'));
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -91,23 +94,48 @@ export const InvoicesPage: React.FC = () => {
     }
   };
 
+  const loadCustomersLookup = (maxAgeMs?: number) => {
+    if (customers.length === 0) setCustomersLoading(true);
+    return swrFetch(
+      'customers:lookup',
+      async () => (await api.get<Customer[]>('/customers/lookup')).data,
+      (data) => {
+        setCustomers(data);
+        setCustomersLoading(false);
+      },
+      maxAgeMs
+    ).catch(() => {
+      setCustomersLoading(false);
+    });
+  };
+
   useEffect(() => {
     loadList();
-    swrFetch('customers:lookup', async () => (await api.get<Customer[]>('/customers/lookup')).data, setCustomers).catch(() => {});
-    swrFetch('items:lookup', async () => (await api.get<Item[]>('/items/lookup')).data, setMasterItems).catch(() => {});
-    swrFetch('company', async () => (await api.get<CompanyProfile>('/company')).data, setCompany).catch(() => {});
+    void loadCustomersLookup(30_000);
+    swrFetch('items:lookup', async () => (await api.get<Item[]>('/items/lookup')).data, setMasterItems, 30_000).catch(() => {});
+    swrFetch('company', async () => (await api.get<CompanyProfile>('/company')).data, setCompany, 30_000).catch(() => {});
     swrFetch(
       'terms:INVOICE',
       async () => (await api.get<TermsTemplate | null>('/terms-templates/default/INVOICE')).data,
-      setTerms
+      setTerms,
+      30_000
     ).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (modalOpen && !editingId && customerId === '' && customers.length > 0) {
+      setCustomerId(customers[0].customerId);
+    }
+  }, [modalOpen, editingId, customerId, customers]);
 
   const openNew = () => {
     setEditingId(null);
     setInvoiceDate(todayISO());
     setDueDate(addDaysISO(15));
     setCustomerId(customers[0]?.customerId ?? '');
+    if (customers.length === 0) {
+      void loadCustomersLookup();
+    }
     setNotes('');
     setItems([
       {
@@ -556,7 +584,7 @@ export const InvoicesPage: React.FC = () => {
                     required
                     value={customerId === '' ? '' : String(customerId)}
                     onChange={(val) => setCustomerId(val ? Number(val) : '')}
-                    placeholder="-- Select Customer --"
+                    placeholder={customersLoading && customers.length === 0 ? 'Loading customers...' : '-- Select Customer --'}
                     options={customers.map((c) => ({
                       value: String(c.customerId),
                       label: `${c.customerName} (${c.phone})`,

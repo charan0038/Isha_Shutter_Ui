@@ -8,18 +8,22 @@ interface CacheEntry<T> {
 const memCache = new Map<string, CacheEntry<unknown>>();
 const inFlight = new Map<string, Promise<unknown>>();
 
-export function readCache<T>(key: string): T | null {
+function readCacheEntry<T>(key: string): CacheEntry<T> | null {
   const mem = memCache.get(key);
-  if (mem) return mem.data as T;
+  if (mem) return mem as CacheEntry<T>;
   try {
     const raw = sessionStorage.getItem(PREFIX + key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CacheEntry<T>;
     memCache.set(key, parsed);
-    return parsed.data;
+    return parsed;
   } catch {
     return null;
   }
+}
+
+export function readCache<T>(key: string): T | null {
+  return readCacheEntry<T>(key)?.data ?? null;
 }
 
 export function writeCache<T>(key: string, data: T): void {
@@ -57,16 +61,21 @@ export function invalidateCache(...prefixes: string[]): void {
 
 /**
  * Stale-while-revalidate fetcher with in-flight deduplication.
- * Immediately invokes `onData` with cached data if present, then fetches fresh data.
+ * Immediately invokes `onData` with cached data if present, then fetches fresh data
+ * unless `maxAgeMs` is provided and the cached entry is still fresh.
  */
 export async function swrFetch<T>(
   key: string,
   fetcher: () => Promise<T>,
-  onData?: (data: T, fromCache: boolean) => void
+  onData?: (data: T, fromCache: boolean) => void,
+  maxAgeMs?: number
 ): Promise<T> {
-  const cached = readCache<T>(key);
+  const cached = readCacheEntry<T>(key);
   if (cached !== null) {
-    onData?.(cached, true);
+    onData?.(cached.data, true);
+    if (maxAgeMs !== undefined && Date.now() - cached.ts < maxAgeMs) {
+      return cached.data;
+    }
   }
 
   let req = inFlight.get(key) as Promise<T> | undefined;
