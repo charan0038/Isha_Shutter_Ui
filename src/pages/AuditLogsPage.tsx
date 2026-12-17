@@ -4,6 +4,7 @@ import api from '../api/client';
 import { readCache, swrFetch } from '../api/cache';
 import type { AuditLog } from '../types';
 import { StatusBadge } from '../components/StatusBadge';
+import { TelescopeLoader } from '../components/TelescopeLoader';
 
 const ACTIONS = ['ALL', 'LOGIN', 'CREATE', 'UPDATE', 'DELETE', 'PRINT'];
 
@@ -97,8 +98,8 @@ export const AuditLogsPage: React.FC = () => {
       {/* Mobile Cards */}
       <div className="md:hidden space-y-3">
         {loading ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
-            Loading...
+          <div className="bg-white rounded-xl border border-slate-200 p-6">
+            <TelescopeLoader size="sm" label="Loading audit logs..." />
           </div>
         ) : logs.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
@@ -139,8 +140,8 @@ export const AuditLogsPage: React.FC = () => {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                  Loading...
+                <td colSpan={5} className="px-4 py-8">
+                  <TelescopeLoader size="md" label="Loading audit logs..." />
                 </td>
               </tr>
             ) : logs.length === 0 ? (

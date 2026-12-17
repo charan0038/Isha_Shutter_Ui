@@ -28,6 +28,7 @@ import { EditableLineItem, LineItemsEditor } from '../components/LineItemsEditor
 import { PrintDocumentModal } from '../components/PrintDocumentModal';
 import { HiddenPdfSheet } from '../components/DocumentSheet';
 import { ResponsiveSelect } from '../components/ResponsiveSelect';
+import { TelescopeLoader } from '../components/TelescopeLoader';
 
 const STATUS_FILTERS = ['ALL', 'ACTIVE', 'CANCELLED'];
 
@@ -357,8 +358,8 @@ export const InvoicesPage: React.FC = () => {
       {/* Mobile Cards */}
       <div className="md:hidden space-y-3">
         {loading ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
-            Loading...
+          <div className="bg-white rounded-xl border border-slate-200 p-6">
+            <TelescopeLoader size="sm" label="Loading invoices..." />
           </div>
         ) : invoices.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
@@ -456,8 +457,8 @@ export const InvoicesPage: React.FC = () => {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
-                  Loading...
+                <td colSpan={7} className="px-4 py-8">
+                  <TelescopeLoader size="md" label="Loading invoices..." />
                 </td>
               </tr>
             ) : invoices.length === 0 ? (

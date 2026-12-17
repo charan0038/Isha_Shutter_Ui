@@ -8,6 +8,7 @@ import { formatINR } from '../utils/format';
 import { showSuccessAlert } from '../utils/alert';
 import { ResponsiveSelect } from '../components/ResponsiveSelect';
 import { NumericInput } from '../components/NumericInput';
+import { TelescopeLoader } from '../components/TelescopeLoader';
 
 export const ItemsPage: React.FC = () => {
   const { hasPrivilege } = useAuth();
@@ -236,8 +237,8 @@ export const ItemsPage: React.FC = () => {
           {/* Mobile Items Cards */}
           <div className="md:hidden space-y-3">
             {loading ? (
-              <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
-                Loading...
+              <div className="bg-white rounded-xl border border-slate-200 p-6">
+                <TelescopeLoader size="sm" label="Loading items..." />
               </div>
             ) : items.length === 0 ? (
               <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
@@ -315,8 +316,8 @@ export const ItemsPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                    Loading...
+                  <td colSpan={8} className="px-4 py-8">
+                    <TelescopeLoader size="md" label="Loading items..." />
                   </td>
                 </tr>
               ) : items.length === 0 ? (

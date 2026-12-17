@@ -5,6 +5,7 @@ import { invalidateCache, readCache, swrFetch, writeCache } from '../api/cache';
 import type { Customer } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { showErrorAlert, showSuccessAlert } from '../utils/alert';
+import { TelescopeLoader } from '../components/TelescopeLoader';
 
 const EMPTY_FORM = {
   customerCode: '',
@@ -197,8 +198,8 @@ export const CustomersPage: React.FC = () => {
       {/* Mobile Cards */}
       <div className="md:hidden space-y-3">
         {loading ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
-            Loading...
+          <div className="bg-white rounded-xl border border-slate-200 p-6">
+            <TelescopeLoader size="sm" label="Loading customers..." />
           </div>
         ) : customers.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-slate-500">
@@ -266,8 +267,8 @@ export const CustomersPage: React.FC = () => {
           <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
-                  Loading...
+                <td colSpan={7} className="px-4 py-8">
+                  <TelescopeLoader size="md" label="Loading customers..." />
                 </td>
               </tr>
             ) : customers.length === 0 ? (

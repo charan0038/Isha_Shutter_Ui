@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { TelescopeLoader } from './components/TelescopeLoader';
 
 const QuotationsPage = lazy(() =>
   import('./pages/QuotationsPage').then((m) => ({ default: m.QuotationsPage }))
@@ -28,7 +29,7 @@ const SecurityPage = lazy(() =>
 );
 
 const PageFallback: React.FC = () => (
-  <div className="py-12 text-center text-slate-400 text-sm animate-pulse">Loading...</div>
+  <TelescopeLoader fullScreen size="md" label="Loading..." />
 );
 
 const ProtectedRoute: React.FC<{ menuCode?: string; children: React.ReactNode }> = ({
@@ -38,11 +39,7 @@ const ProtectedRoute: React.FC<{ menuCode?: string; children: React.ReactNode }>
   const { user, loading, hasPrivilege } = useAuth();
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">
-        Loading...
-      </div>
-    );
+    return <TelescopeLoader fullScreen size="lg" label="Loading..." />;
   }
 
   if (!user) return <Navigate to="/login" replace />;

@@ -17,6 +17,7 @@ import { readCache, swrFetch } from '../api/cache';
 import type { DashboardSummary } from '../types';
 import { formatDate, formatINR } from '../utils/format';
 import { StatusBadge } from '../components/StatusBadge';
+import { TelescopeLoader } from '../components/TelescopeLoader';
 import { useAuth } from '../context/AuthContext';
 
 /** Smoothly animates a numeric KPI from 0 to target value */
@@ -85,20 +86,7 @@ export const DashboardPage: React.FC = () => {
   const animCustomers = useCountUp(data?.totalCustomersCount ?? 0, 550);
 
   if (loading) {
-    return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-24 rounded-2xl bg-slate-200" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-32 rounded-xl bg-slate-200" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 h-72 rounded-xl bg-slate-200" />
-          <div className="lg:col-span-4 h-72 rounded-xl bg-slate-200" />
-        </div>
-      </div>
-    );
+    return <TelescopeLoader fullScreen size="lg" label="Loading dashboard..." />;
   }
 
   if (error || !data) {
